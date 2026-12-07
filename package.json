@@ -3,11 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "description": "Demonstration POS for a Portuguese school parents association",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check src/app.js && node --check src/middleware/session.js && node --check src/routes/auth.routes.js && node --check scripts/migrate.js && node --check scripts/create-admin.js && node --check public/js/login.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/middleware/session.js && node --check src/routes/auth.routes.js && node --check src/routes/catalog.routes.js && node --check scripts/migrate.js && node --check scripts/create-admin.js && node --check public/js/login.js && node --check public/js/app.js",
     "db:migrate": "node scripts/migrate.js",
     "admin:create": "node scripts/create-admin.js"
   },
