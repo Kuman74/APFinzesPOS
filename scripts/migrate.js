@@ -7,16 +7,16 @@ const { pool } = require("../src/config/database");
 async function migrate() {
   const client = await pool.connect();
   try {
-    await client.query(`
+    await client.query(\`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         filename TEXT PRIMARY KEY,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
-    `);
+    \`);
 
     const directory = path.join(__dirname, "..", "migrations");
     const files = fs.readdirSync(directory)
-      .filter((name) => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(name))
+      .filter((name) => /^\d+_[a-z0-9_-]+\.sql$/i.test(name))
       .sort();
 
     for (const filename of files) {
@@ -25,7 +25,7 @@ async function migrate() {
         [filename]
       );
       if (result.rowCount) {
-        console.log(`Skipping ${filename}`);
+        console.log(\`Skipping \${filename}\`);
         continue;
       }
 
@@ -38,7 +38,7 @@ async function migrate() {
           [filename]
         );
         await client.query("COMMIT");
-        console.log(`Applied ${filename}`);
+        console.log(\`Applied \${filename}\`);
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;
