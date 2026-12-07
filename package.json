@@ -3,16 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "description": "Demonstration POS for a Portuguese school parents association",
-  "engines": {
-    "node": ">=24"
-  },
+  "engines": { "node": ">=24" },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check src/app.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check scripts/migrate.js",
     "db:migrate": "node scripts/migrate.js"
   },
   "dependencies": {
+    "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "pg": "^8.16.3",
