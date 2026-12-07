@@ -3,6 +3,7 @@ const helmet = require("helmet");
 const path = require("node:path");
 const authRoutes = require("./routes/auth.routes");
 const catalogRoutes = require("./routes/catalog.routes");
+const orderRoutes = require("./routes/orders.routes");
 const {
   requireAuth,
   sessionMiddleware
@@ -37,6 +38,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/catalog", catalogRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.get("/login", (req, res) => {
   if (req.user) return res.redirect("/");
