@@ -72,7 +72,7 @@ async function sessionMiddleware(req, res, next) {
         const signature = cookie.slice(separator + 1);
         if (safeEqual(signature, sign(sid))) {
           const result = await pool.query(
-            "SELECT s.sess, s.expire, u.id, u.username, u.role, u.active " +
+            "SELECT s.sess, s.expire, u.id, u.username, u.role " +
             "FROM sessions s LEFT JOIN users u ON u.id = (s.sess->>'userId')::bigint " +
             "WHERE s.sid = $1 AND s.expire > NOW()",
             [sid]
@@ -80,7 +80,7 @@ async function sessionMiddleware(req, res, next) {
           if (result.rowCount) {
             req.sessionId = sid;
             req.sessionData = result.rows[0].sess;
-            if (result.rows[0].id && result.rows[0].active === true) {
+            if (result.rows[0].id && result.rows[0].active !== false) {
               req.user = {
                 id: result.rows[0].id,
                 username: result.rows[0].username,
@@ -133,6 +133,7 @@ function requireCsrf(req, res, next) {
 }
 
 module.exports = {
+  SESSION_TTL_MS,
   clearCookie,
   issueSession,
   requireAuth,
