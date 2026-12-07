@@ -391,6 +391,7 @@ async function checkout() {
 
   state.submitting = true;
   if (!state.checkoutKey) state.checkoutKey = crypto.randomUUID();
+  renderProducts();
   renderBasket();
   elements.feedback.textContent = "";
 
