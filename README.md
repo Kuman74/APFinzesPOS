@@ -17,6 +17,17 @@ A private, demonstration-only point-of-sale application for a Portuguese school 
 2. Run npm install.
 3. Run npm run db:migrate.
 
+## POS and sales
+
+- The authenticated POS page is available at /.
+- The catalogue is read from PostgreSQL through GET /api/catalog.
+- POST /api/orders records an order transactionally, snapshots item details, deducts finite stock and advances the next order number.
+- Order requests require a CSRF token and a UUID idempotency key.
+- Successful checkout prepares one 80 mm print ticket per preparation station.
+- The basket is held in the browser until checkout succeeds; it is not a persistent draft.
+
+The order API and browser printing are implemented, but must be verified on the Alwaysdata deployment before operational use.
+
 ## Administrator account
 
 Create the first administrator interactively on the server with:
