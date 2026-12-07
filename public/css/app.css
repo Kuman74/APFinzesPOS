@@ -1,0 +1,16 @@
+:root {
+  color-scheme: light dark;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  background: #f3efe6;
+  color: #1d2a2e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+.status { width: min(100%, 38rem); padding: 2rem; border: 1px solid #d9d2c2; border-radius: 1rem; background: #fffdf8; }
+.eyebrow { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #1f7a8c; }
+h1 { margin-block: .5rem 1rem; }
+.status__check { margin-top: 2rem; font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  :root { background: #1b2124; color: #f1ede3; }
+  .status { background: #242c30; border-color: #38454a; }
+}
