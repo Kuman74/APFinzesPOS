@@ -6,28 +6,47 @@ A private, demonstration-only point-of-sale application for a Portuguese school 
 
 - Node.js 24+
 - Express 5
-- PostgreSQL using `pg`
+- PostgreSQL using pg
 - Vanilla HTML, CSS and JavaScript
 - Ordered SQL migrations
+- PostgreSQL-backed login sessions
 
-## Step 1 — application scaffold
+## Database setup
 
-The Express server serves the frontend from the same origin and exposes `GET /health`.
+1. Configure DATABASE_URL in the environment.
+2. Run npm install.
+3. Run npm run db:migrate.
 
-## Step 2 — database foundation
+## Administrator account
 
-The initial migrations create users, PostgreSQL-backed sessions, menu categories, preparation stations, items, orders, historical order lines and application settings. The second migration inserts the original menu from the project specification.
+Create the first administrator interactively on the server:
 
-### Local setup
+\`\`\`sh
+npm run admin:create
+\`\`\`
 
-1. Install Node.js 24 or newer and PostgreSQL.
-2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
-3. Install dependencies with `npm install`.
-4. Apply migrations with `npm run db:migrate`.
-5. Start the server with `npm start`.
+The password is entered without being echoed and is stored only as a scrypt hash. There is no public registration endpoint. Create operator accounts later through the administrator interface/API.
 
-Do not commit `.env` or real credentials.
+## Authentication
 
-## Deployment
+- Login: /login
+- All other POS pages require an authenticated account.
+- Sessions are stored in PostgreSQL and expire after eight hours.
+- Cookies are HttpOnly and SameSite=Strict; Secure is enabled in production.
+- State-changing authentication requests require same-origin checks and a CSRF token.
+- Login attempts are rate-limited per IP and username.
+- Roles are operator and administrator; server-side role checks are available for protected routes.
 
-Use the Node.js website runtime and managed PostgreSQL database on Alwaysdata. Configure environment variables in the hosting control panel rather than committing secrets.
+Set SESSION_SECRET to a random value of at least 32 characters. Generate one with:
+
+\`\`\`sh
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+\`\`\`
+
+Do not commit .env or real credentials.
+
+## Alwaysdata deployment
+
+Use the Node.js website runtime and managed PostgreSQL database. Set NODE_ENV=production, DATABASE_URL and SESSION_SECRET in the Alwaysdata environment settings. The server binds to Alwaysdata's IP and PORT variables. Configure the site to run npm start from the repository directory.
+
+After deployment, run npm run admin:create over SSH, then open /login. Do not expose the database credentials or SESSION_SECRET in GitHub.
