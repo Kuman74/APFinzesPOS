@@ -4,7 +4,9 @@ const state = {
   categories: [],
   items: [],
   selectedCategory: "all",
-  basket: new Map()
+  basket: new Map(),
+  checkoutKey: null,
+  submitting: false
 };
 
 const elements = {
@@ -191,7 +193,8 @@ function renderBasket() {
 
   elements.basketQuantity.textContent = String(quantity);
   elements.basketTotal.textContent = euro.format(total);
-  elements.checkout.disabled = true;
+  elements.checkout.disabled = entries.length === 0 || state.submitting;
+  elements.checkout.textContent = state.submitting ? "A registar venda…" : "Finalizar venda";
 
   if (!entries.length) {
     const empty = document.createElement("div");
@@ -303,5 +306,126 @@ elements.logout.addEventListener("click", async () => {
     elements.logout.disabled = false;
   }
 });
+
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function printStationTickets(printWindow, order) {
+  const groups = new Map();
+  for (const line of order.items) {
+    if (!groups.has(line.station_name)) groups.set(line.station_name, []);
+    groups.get(line.station_name).push(line);
+  }
+
+  const createdAt = new Date(order.created_at);
+  const dateText = new Intl.DateTimeFormat("pt-PT", {
+    dateStyle: "short", timeStyle: "short"
+  }).format(createdAt);
+
+  const pages = [...groups.entries()].map(([station, lines]) => {
+    const rows = lines.map((line) => `
+      <div class="line">
+        <strong>${Number(line.quantity)} × ${escapeHtml(line.item_name)}</strong>
+      </div>`).join("");
+
+    return `
+      <section class="ticket">
+        <header>
+          <div class="association">APFinzesPOS</div>
+          <h1>${escapeHtml(station)}</h1>
+          <div class="order">Pedido #${escapeHtml(order.order_number)}</div>
+          <div class="date">${escapeHtml(dateText)}</div>
+        </header>
+        <main>${rows}</main>
+        <footer>Fim do pedido</footer>
+      </section>`;
+  }).join("");
+
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Pedido #${escapeHtml(order.order_number)}</title>
+<style>
+  @page { size: 80mm auto; margin: 4mm; }
+  * { box-sizing: border-box; }
+  body { width: 72mm; margin: 0 auto; color: #000; font: 14px/1.35 Arial, sans-serif; }
+  .ticket { padding: 0 0 5mm; margin: 0 0 5mm; page-break-after: always; break-after: page; }
+  .ticket:last-child { page-break-after: auto; break-after: auto; }
+  header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 3mm; }
+  .association { font-size: 12px; font-weight: bold; }
+  h1 { margin: 2mm 0; font-size: 22px; text-transform: uppercase; }
+  .order { font-size: 20px; font-weight: bold; }
+  .date { margin-top: 1mm; font-size: 11px; }
+  main { padding: 3mm 0; }
+  .line { padding: 2mm 0; font-size: 18px; border-bottom: 1px dotted #999; overflow-wrap: anywhere; }
+  footer { padding-top: 2mm; border-top: 1px dashed #000; text-align: center; font-size: 10px; }
+  @media screen { body { padding: 8mm; } .ticket { border: 1px dashed #aaa; padding: 5mm; margin-bottom: 8mm; } }
+</style>
+</head>
+<body>${pages}</body>
+</html>`);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+}
+
+async function checkout() {
+  if (state.submitting || state.basket.size === 0) return;
+
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    elements.feedback.textContent = "Permita pop-ups para imprimir os talões.";
+    return;
+  }
+  printWindow.document.write("<p>A preparar talões…</p>");
+
+  state.submitting = true;
+  if (!state.checkoutKey) state.checkoutKey = crypto.randomUUID();
+  renderBasket();
+  elements.feedback.textContent = "";
+
+  try {
+    const csrf = await fetchJson("/api/auth/csrf");
+    const result = await fetchJson("/api/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrf.csrfToken
+      },
+      body: JSON.stringify({
+        idempotencyKey: state.checkoutKey,
+        items: [...state.basket.entries()].map(([itemId, entry]) => ({
+          itemId,
+          quantity: entry.quantity
+        }))
+      })
+    });
+
+    state.basket.clear();
+    state.checkoutKey = null;
+    const order = result.order;
+    printStationTickets(printWindow, order);
+    elements.feedback.textContent =
+      "Venda #" + order.order_number + " registada com sucesso.";
+    await loadPage();
+    elements.feedback.textContent =
+      "Venda #" + order.order_number + " registada com sucesso.";
+  } catch (error) {
+    printWindow.close();
+    elements.feedback.textContent = error.message +
+      " O pedido mantém-se no cesto; pode tentar novamente.";
+  } finally {
+    state.submitting = false;
+    renderBasket();
+  }
+}
+
+elements.checkout.addEventListener("click", checkout);
 
 loadPage();
