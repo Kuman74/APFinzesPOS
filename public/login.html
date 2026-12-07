@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d2a2e">
+  <title>Iniciar sessão | APFinzesPOS</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="status">
+    <p class="eyebrow">APFinzesPOS</p>
+    <h1>Iniciar sessão</h1>
+    <form id="login-form">
+      <label for="username">Utilizador</label>
+      <input id="username" name="username" autocomplete="username" required maxlength="80">
+      <label for="password">Palavra-passe</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Entrar</button>
+      <p id="login-error" class="status__check" role="alert" aria-live="polite"></p>
+    </form>
+  </main>
+  <script src="/js/login.js" defer></script>
+</body>
+</html>

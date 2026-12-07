@@ -1,10 +1,16 @@
 const express = require("express");
 const helmet = require("helmet");
 const path = require("node:path");
+const authRoutes = require("./routes/auth.routes");
+const {
+  requireAuth,
+  sessionMiddleware
+} = require("./middleware/session");
 
 const app = express();
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -20,18 +26,46 @@ app.use(helmet({
   }
 }));
 app.use(express.json({ limit: "100kb" }));
+app.use(sessionMiddleware);
+
+const publicDirectory = path.join(__dirname, "..", "public");
 
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok", service: "apfinzespos" });
 });
 
-app.use(express.static(path.join(__dirname, "..", "public"), {
-  index: "index.html",
+app.use("/api/auth", authRoutes);
+
+app.get("/login", (req, res) => {
+  if (req.user) return res.redirect("/");
+  res.sendFile(path.join(publicDirectory, "login.html"));
+});
+
+app.get("/", (req, res) => {
+  if (!req.user) return res.redirect("/login");
+  res.sendFile(path.join(publicDirectory, "index.html"));
+});
+
+app.get("/index.html", requireAuth, (_req, res) => {
+  res.sendFile(path.join(publicDirectory, "index.html"));
+});
+
+app.use("/css", express.static(path.join(publicDirectory, "css"), {
+  index: false,
+  etag: true,
+  maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
+}));
+app.use("/js", express.static(path.join(publicDirectory, "js"), {
+  index: false,
   etag: true,
   maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
 }));
 
-app.use((req, res) => {
+app.use("/api", requireAuth, (_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
+app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
