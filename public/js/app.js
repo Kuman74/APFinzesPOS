@@ -40,7 +40,9 @@ async function fetchJson(url, options = {}) {
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || "Não foi possível carregar os dados.");
+    const error = new Error(data.error || "Não foi possível carregar os dados.");
+    error.status = response.status;
+    throw error;
   }
   return response.status === 204 ? null : response.json();
 }
@@ -115,7 +117,7 @@ function renderProducts() {
     button.type = "button";
     button.className = "product-card";
     button.dataset.itemId = String(item.id);
-    button.disabled = item.stock !== null && Number(item.stock) <= 0;
+    button.disabled = state.checkoutKey !== null || (item.stock !== null && Number(item.stock) <= 0);
 
     const name = document.createElement("span");
     name.className = "product-card__name";
@@ -237,6 +239,7 @@ function renderBasket() {
     decrease.type = "button";
     decrease.className = "quantity-button";
     decrease.dataset.itemId = itemId;
+    decrease.disabled = state.checkoutKey !== null;
     decrease.dataset.change = "-1";
     decrease.setAttribute("aria-label", "Diminuir " + entry.item.name);
     decrease.textContent = "−";
@@ -252,6 +255,7 @@ function renderBasket() {
     increase.dataset.change = "1";
     increase.setAttribute("aria-label", "Aumentar " + entry.item.name);
     increase.textContent = "+";
+    increase.disabled = state.checkoutKey !== null;
     if (entry.item.stock !== null && entry.quantity >= Number(entry.item.stock)) {
       increase.disabled = true;
     }
@@ -418,6 +422,8 @@ async function checkout() {
       "Venda #" + order.order_number + " registada com sucesso.";
   } catch (error) {
     printWindow.close();
+    if (error.status && error.status < 500) state.checkoutKey = null;
+    renderProducts();
     elements.feedback.textContent = error.message +
       " O pedido mantém-se no cesto; pode tentar novamente.";
   } finally {
