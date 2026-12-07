@@ -19,11 +19,9 @@ A private, demonstration-only point-of-sale application for a Portuguese school 
 
 ## Administrator account
 
-Create the first administrator interactively on the server:
+Create the first administrator interactively on the server with:
 
-\`\`\`sh
-npm run admin:create
-\`\`\`
+    npm run admin:create
 
 The password is entered without being echoed and is stored only as a scrypt hash. There is no public registration endpoint. Create operator accounts later through the administrator interface/API.
 
@@ -39,9 +37,7 @@ The password is entered without being echoed and is stored only as a scrypt hash
 
 Set SESSION_SECRET to a random value of at least 32 characters. Generate one with:
 
-\`\`\`sh
-node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
-\`\`\`
+    node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
 
 Do not commit .env or real credentials.
 
