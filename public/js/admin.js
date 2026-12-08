@@ -87,6 +87,7 @@ function renderMenu() {
         <label>Preço (€)<input type="number" min="0" step="0.05" data-field="item-price" data-id="${item.id}" value="${Number(item.price).toFixed(2)}"></label>
         <label>Stock<input type="number" min="0" step="1" placeholder="∞" data-field="item-stock" data-id="${item.id}" value="${item.stock === null ? "" : item.stock}"></label>
         <label>Posto<input data-field="item-station" data-id="${item.id}" value="${esc(item.station_name)}" list="station-options"></label>
+        <label>Categoria<select data-field="item-category" data-id="${item.id}">${categories.map((c) => `<option value="${c.id}" ${c.id === item.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
         <div class="admin-actions">
           <button class="button button--primary" data-action="save-item" data-id="${item.id}">Guardar</button>
           <button class="button button--danger" data-action="delete-item" data-id="${item.id}">Apagar</button>
@@ -157,7 +158,7 @@ async function saveItem(id) {
   const get = (field) => document.querySelector(`[data-field="${field}"][data-id="${id}"]`).value;
   const old = menuData.items.find((item) => String(item.id) === String(id));
   await mutate("/api/admin/items/" + id, "PUT", {
-    categoryId: old.category_id, name: get("item-name"), price: Number(get("item-price")),
+    categoryId: Number(get("item-category")), name: get("item-name"), price: Number(get("item-price")),
     stock: get("item-stock").trim() === "" ? null : Number(get("item-stock")),
     stationName: get("item-station"), sortOrder: old.sort_order, active: true
   });
