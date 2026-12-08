@@ -227,3 +227,12 @@ h2 { font-size: 21px; }
   .admin-item { grid-template-columns: 1fr 1fr; }
   .settings-card label { grid-template-columns: 1fr; }
 }
+
+
+/* User management */
+.user-create-form { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.4fr) minmax(140px, .8fr) auto; align-items: end; gap: 12px; }
+.admin-table td small { display: block; margin-top: 4px; font-size: 11px; }
+.user-active { display: flex !important; grid-template-columns: auto 1fr !important; align-items: center; gap: 7px !important; white-space: nowrap; }
+.user-active input { width: 17px !important; min-height: 17px !important; margin: 0; }
+@media (max-width: 900px) { .user-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .user-create-form { grid-template-columns: 1fr; } }
