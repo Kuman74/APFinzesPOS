@@ -67,6 +67,14 @@ async function loadPage() {
   }
 }
 
+function categoryColour(colourClass, categoryName) {
+  if (categoryName === "Sobremesa") return "dessert";
+  if (["food", "hot", "cold"].includes(colourClass)) return colourClass;
+  if (categoryName === "Bebidas quentes") return "hot";
+  if (categoryName === "Bebidas frias") return "cold";
+  return "food";
+}
+
 function renderCategories() {
   const allButton = document.createElement("button");
   allButton.type = "button";
@@ -80,6 +88,7 @@ function renderCategories() {
     button.type = "button";
     button.className = "category-button";
     button.dataset.category = String(category.id);
+    button.dataset.colour = categoryColour(category.colour_class, category.name);
     button.setAttribute(
       "aria-pressed",
       String(state.selectedCategory === String(category.id))
@@ -117,6 +126,7 @@ function renderProducts() {
     button.type = "button";
     button.className = "product-card";
     button.dataset.itemId = String(item.id);
+    button.dataset.colour = categoryColour(item.colour_class, item.category_name);
     button.disabled = state.checkoutKey !== null || (item.stock !== null && Number(item.stock) <= 0);
 
     const name = document.createElement("span");
@@ -221,6 +231,7 @@ function renderBasket() {
   const lines = entries.map(([itemId, entry]) => {
     const line = document.createElement("div");
     line.className = "basket-line";
+    line.dataset.colour = categoryColour(entry.item.colour_class, entry.item.category_name);
 
     const details = document.createElement("div");
     const name = document.createElement("div");
@@ -357,13 +368,14 @@ function printStationTickets(printWindow, order) {
 <title>Pedido #${escapeHtml(order.order_number)}</title>
 <style>
   @page { size: 80mm auto; margin: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { box-sizing: border-box; }
   body { width: 72mm; margin: 0 auto; color: #000; font: 14px/1.35 Arial, sans-serif; }
-  .ticket { padding: 0 0 5mm; margin: 0 0 5mm; page-break-after: always; break-after: page; }
-  .ticket:last-child { page-break-after: auto; break-after: auto; }
+  .ticket { display: block; padding: 0 0 5mm; margin: 0 0 5mm; page-break-before: always !important; break-before: page !important; }
+  .ticket:first-child { page-break-before: auto !important; break-before: auto !important; }
   header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 3mm; }
   .association { font-size: 12px; font-weight: bold; }
-  h1 { margin: 2mm 0; font-size: 22px; text-transform: uppercase; }
+  h1 { margin: 2mm 0; padding: 2mm 0; font-size: 22px; text-transform: uppercase; border-top: 2px solid #000; border-bottom: 2px solid #000; }
   .order { font-size: 20px; font-weight: bold; }
   .date { margin-top: 1mm; font-size: 11px; }
   main { padding: 3mm 0; }
