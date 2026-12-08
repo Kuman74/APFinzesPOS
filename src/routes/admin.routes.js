@@ -105,7 +105,7 @@ router.delete("/categories/:id", ...write, async (req, res, next) => {
 
 router.post("/items", ...write, async (req, res, next) => {
   const { categoryId, name, price, stock = null, stationName, sortOrder = 0 } = req.body || {};
-  if (!/^\d+$/.test(String(categoryId)) || !validName(name, 160) || !validPrice(price) || !validStock(stock)) {
+  if (!/^\d+$/.test(String(categoryId)) || !validName(name, 160) || !validPrice(price) || !validStock(stock) || !validName(stationName)) {
     return res.status(400).json({ error: "Dados de artigo inválidos." });
   }
   const client = await pool.connect();
@@ -130,7 +130,7 @@ router.post("/items", ...write, async (req, res, next) => {
 
 router.put("/items/:id", ...write, async (req, res, next) => {
   const { categoryId, name, price, stock = null, stationName, sortOrder = 0, active = true } = req.body || {};
-  if (!/^\d+$/.test(String(categoryId)) || !validName(name, 160) || !validPrice(price) || !validStock(stock) || typeof active !== "boolean") {
+  if (!/^\d+$/.test(String(categoryId)) || !validName(name, 160) || !validPrice(price) || !validStock(stock) || !validName(stationName) || typeof active !== "boolean") {
     return res.status(400).json({ error: "Dados de artigo inválidos." });
   }
   const client = await pool.connect();
