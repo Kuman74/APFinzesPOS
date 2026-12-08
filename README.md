@@ -34,7 +34,7 @@ Create the first administrator interactively on the server with:
 
     npm run admin:create
 
-The password is entered without being echoed and is stored only as a scrypt hash. There is no public registration endpoint. Create operator accounts later through the administrator interface/API.
+The password is entered without being echoed and is stored only as a scrypt hash. There is no public registration endpoint. Manage operator and administrator accounts in the administrator interface under Utilizadores. Administrators can create accounts, change roles, activate/deactivate accounts and reset passwords.
 
 ## Authentication
 
