@@ -137,7 +137,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(window.currentAdminId);
     return `<tr>
       <td><strong>${esc(user.username)}</strong><small class="muted">Criado em ${esc(new Date(user.created_at).toLocaleDateString("pt-PT"))}</small></td>
-      <td><select data-user-role="${user.id}" aria-label="Perfil de ${esc(user.username)}">
+      <td><select data-user-role="${user.id}" aria-label="Perfil de ${esc(user.username)}" ${isSelf ? "disabled" : ""}>
         <option value="operator" ${user.role === "operator" ? "selected" : ""}>Operador</option>
         <option value="administrator" ${user.role === "administrator" ? "selected" : ""}>Administrador</option>
       </select></td>
