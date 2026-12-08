@@ -291,24 +291,24 @@ router.post("/backup/restore", ...write, async (req, res, next) => {
     await client.query("DELETE FROM stations");
     await client.query("DELETE FROM settings");
     for (const s of data.stations) {
-      await client.query("INSERT INTO stations(id,name,sort_order,active) VALUES($1,$2,$3,$4)", [s.id,s.name,s.sort_order,s.active]);
+      await client.query("INSERT INTO stations(id,name,sort_order,active) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4)", [s.id,s.name,s.sort_order,s.active]);
     }
     for (const c of data.categories) {
-      await client.query("INSERT INTO categories(id,name,colour_class,sort_order,active) VALUES($1,$2,$3,$4,$5)", [c.id,c.name,c.colour_class,c.sort_order,c.active]);
+      await client.query("INSERT INTO categories(id,name,colour_class,sort_order,active) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5)", [c.id,c.name,c.colour_class,c.sort_order,c.active]);
     }
     for (const i of data.items) {
-      await client.query("INSERT INTO items(id,category_id,station_id,name,price,stock,sort_order,active,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+      await client.query("INSERT INTO items(id,category_id,station_id,name,price,stock,sort_order,active,created_at,updated_at) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         [i.id,i.category_id,i.station_id,i.name,i.price,i.stock,i.sort_order,i.active,i.created_at,i.updated_at]);
     }
     for (const s of data.settings) {
       await client.query("INSERT INTO settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())", [s.key,JSON.stringify(s.value)]);
     }
     for (const o of data.orders) {
-      await client.query("INSERT INTO orders(id,order_number,status,total,idempotency_key,created_by,created_at,cancelled_by,cancelled_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      await client.query("INSERT INTO orders(id,order_number,status,total,idempotency_key,created_by,created_at,cancelled_by,cancelled_at) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         [o.id,o.order_number,o.status,o.total,o.idempotency_key,o.created_by,o.created_at,o.cancelled_by,o.cancelled_at]);
     }
     for (const i of data.orderItems) {
-      await client.query("INSERT INTO order_items(id,order_id,item_id,item_name,category_name,station_name,unit_price,quantity,line_total) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      await client.query("INSERT INTO order_items(id,order_id,item_id,item_name,category_name,station_name,unit_price,quantity,line_total) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         [i.id,i.order_id,i.item_id,i.item_name,i.category_name,i.station_name,i.unit_price,i.quantity,i.line_total]);
     }
     for (const table of ["stations","categories","items","orders","order_items"]) {
