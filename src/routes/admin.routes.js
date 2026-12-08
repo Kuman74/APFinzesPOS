@@ -52,6 +52,25 @@ router.post("/categories", ...write, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.put("/categories/order", ...write, async (req, res, next) => {
+  const ids = req.body && req.body.ids;
+  if (!Array.isArray(ids) || ids.length > 200 || ids.some((id) => !/^\d+$/.test(String(id)))) {
+    return res.status(400).json({ error: "Ordem de categorias inválida." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (let i = 0; i < ids.length; i++) {
+      await client.query("UPDATE categories SET sort_order=$1 WHERE id=$2", [i + 1, ids[i]]);
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+
 router.put("/categories/:id", ...write, async (req, res, next) => {
   const { name, colourClass } = req.body || {};
   if (!validName(name) || !validColour(colourClass)) return res.status(400).json({ error: "Dados de categoria inválidos." });
@@ -83,24 +102,6 @@ router.delete("/categories/:id", ...write, async (req, res, next) => {
   } finally { client.release(); }
 });
 
-router.put("/categories/order", ...write, async (req, res, next) => {
-  const ids = req.body && req.body.ids;
-  if (!Array.isArray(ids) || ids.length > 200 || ids.some((id) => !/^\d+$/.test(String(id)))) {
-    return res.status(400).json({ error: "Ordem de categorias inválida." });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    for (let i = 0; i < ids.length; i++) {
-      await client.query("UPDATE categories SET sort_order=$1 WHERE id=$2", [i + 1, ids[i]]);
-    }
-    await client.query("COMMIT");
-    res.json({ ok: true });
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    next(error);
-  } finally { client.release(); }
-});
 
 router.post("/items", ...write, async (req, res, next) => {
   const { categoryId, name, price, stock = null, stationName, sortOrder = 0 } = req.body || {};
