@@ -338,25 +338,26 @@ function printStationTickets(printWindow, order) {
 
   const createdAt = new Date(order.created_at);
   const dateText = new Intl.DateTimeFormat("pt-PT", {
-    dateStyle: "short", timeStyle: "short"
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+    hour12: false
   }).format(createdAt);
 
-  const pages = [...groups.entries()].map(([station, lines]) => {
+  const pages = [...groups.entries()].map(([station, lines], index, all) => {
     const rows = lines.map((line) => `
-      <div class="line">
-        <strong>${Number(line.quantity)} × ${escapeHtml(line.item_name)}</strong>
+      <div class="item">
+        <span class="quantity">${Number(line.quantity)} ×</span>
+        <span class="item-name">${escapeHtml(line.item_name)}</span>
       </div>`).join("");
 
     return `
-      <section class="ticket">
-        <header>
-          <div class="association">APFinzesPOS</div>
-          <h1>${escapeHtml(station)}</h1>
-          <div class="order">Pedido #${escapeHtml(order.order_number)}</div>
-          <div class="date">${escapeHtml(dateText)}</div>
-        </header>
+      <section class="ticket${index === all.length - 1 ? " ticket--last" : ""}">
+        <h1>${escapeHtml(station)}</h1>
+        <div class="details">
+          <strong>Pedido #${escapeHtml(order.order_number)}</strong>
+          <time>${escapeHtml(dateText)}</time>
+        </div>
+        <div class="separator"></div>
         <main>${rows}</main>
-        <footer>Fim do pedido</footer>
       </section>`;
   }).join("");
 
@@ -367,21 +368,73 @@ function printStationTickets(printWindow, order) {
 <meta charset="utf-8">
 <title>Pedido #${escapeHtml(order.order_number)}</title>
 <style>
-  @page { size: 80mm auto; margin: 4mm; }
-  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { size: 80mm auto; margin: 3mm; }
   * { box-sizing: border-box; }
-  body { width: 72mm; margin: 0 auto; color: #000; font: 14px/1.35 Arial, sans-serif; }
-  .ticket { display: block; padding: 0 0 5mm; margin: 0 0 5mm; page-break-before: always !important; break-before: page !important; }
-  .ticket:first-child { page-break-before: auto !important; break-before: auto !important; }
-  header { text-align: center; border-bottom: 1px dashed #000; padding-bottom: 3mm; }
-  .association { font-size: 12px; font-weight: bold; }
-  h1 { margin: 2mm 0; padding: 2mm 0; font-size: 22px; text-transform: uppercase; border-top: 2px solid #000; border-bottom: 2px solid #000; }
-  .order { font-size: 20px; font-weight: bold; }
-  .date { margin-top: 1mm; font-size: 11px; }
-  main { padding: 3mm 0; }
-  .line { padding: 2mm 0; font-size: 18px; border-bottom: 1px dotted #999; overflow-wrap: anywhere; }
-  footer { padding-top: 2mm; border-top: 1px dashed #000; text-align: center; font-size: 10px; }
-  @media screen { body { padding: 8mm; } .ticket { border: 1px dashed #aaa; padding: 5mm; margin-bottom: 8mm; } }
+  html, body { margin: 0; padding: 0; width: 100%; color: #000; }
+  body {
+    width: 74mm;
+    margin: 0 auto;
+    font-family: "Arial Narrow", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.25;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .ticket {
+    width: 100%;
+    padding: 0 0 5mm;
+    margin: 0;
+    page-break-after: always;
+    break-after: page;
+  }
+  .ticket--last { page-break-after: auto; break-after: auto; }
+  h1 {
+    margin: 0 0 2.5mm;
+    padding: 0;
+    text-align: center;
+    font-size: 21px;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: .1px;
+  }
+  .details {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 3mm;
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .details strong { font-weight: 700; }
+  .separator {
+    margin: 2mm 0 2.5mm;
+    border-top: 1px dashed #000;
+  }
+  main { display: flex; flex-direction: column; gap: 1.5mm; }
+  .item {
+    display: grid;
+    grid-template-columns: 13mm minmax(0, 1fr);
+    gap: 1mm;
+    align-items: start;
+    font-size: 16px;
+    line-height: 1.3;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .quantity { white-space: nowrap; }
+  .item-name { min-width: 0; }
+  @media screen {
+    body { padding: 8mm 0; }
+    .ticket {
+      width: 74mm;
+      min-height: 38mm;
+      padding: 5mm;
+      margin: 0 auto 8mm;
+      border: 1px dashed #aaa;
+      box-shadow: 0 2px 8px #00000012;
+    }
+  }
 </style>
 </head>
 <body>${pages}</body>
