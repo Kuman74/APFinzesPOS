@@ -28,6 +28,12 @@ A private, demonstration-only point-of-sale application for a Portuguese school 
 
 The order API and browser printing are implemented, but must be verified on the Alwaysdata deployment before operational use.
 
+## Events and seasonal reporting
+
+Administrators can create events under Gestão → Eventos, with a start and end date. Dates are inclusive and can cover one day or several days. Starting and ending an event are manual actions; only one event can be active at a time.
+
+Every new order is linked to the active event at checkout. Orders created while no event is active remain under “Sem evento”. Closing an event does not change its historical orders. Event reports show completed-order revenue, order count and item quantity. Backups use format version 2 and include events and their order associations; version 1 backups remain restorable with their orders assigned to “Sem evento”.
+
 ## Administrator account
 
 Create the first administrator interactively on the server with:
