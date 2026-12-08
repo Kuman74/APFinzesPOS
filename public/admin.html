@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b35">
+  <title>APFinzesPOS | Gestão</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">AP</span>
+      <div><p class="brand__name">APFinzesPOS</p><p class="brand__subtitle">Gestão</p></div>
+    </div>
+    <div class="topbar__actions">
+      <a class="button button--quiet" href="/">Voltar à caixa</a>
+      <span class="operator" id="admin-user"></span>
+      <button class="button button--quiet" id="logout-button" type="button">Terminar sessão</button>
+    </div>
+  </header>
+  <main class="admin-workspace">
+    <div class="section-heading">
+      <div><p class="eyebrow">Administração</p><h1>Gestão</h1></div>
+    </div>
+    <nav class="admin-tabs" aria-label="Secções de gestão">
+      <button type="button" data-tab="menu" aria-pressed="true">Menu</button>
+      <button type="button" data-tab="sales" aria-pressed="false">Vendas</button>
+      <button type="button" data-tab="settings" aria-pressed="false">Definições</button>
+    </nav>
+    <p class="feedback" id="admin-feedback" role="status"></p>
+    <section id="admin-content" aria-live="polite"><p class="loading">A carregar…</p></section>
+  </main>
+</body>
+</html>
