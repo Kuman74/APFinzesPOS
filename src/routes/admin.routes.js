@@ -181,6 +181,119 @@ router.delete("/items/:id", ...write, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// User management
+router.get("/users", ...admin, async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT id,username,role,active,created_at,updated_at FROM users ORDER BY username"
+    );
+    res.json({ users: result.rows });
+  } catch (error) { next(error); }
+});
+
+router.post("/users", ...write, async (req, res, next) => {
+  const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const role = req.body?.role;
+  if (!/^[a-z0-9._-]{3,80}$/.test(username) || password.length < 12 || password.length > 256 ||
+      !["operator", "administrator"].includes(role)) {
+    return res.status(400).json({ error: "Indique um utilizador válido, uma palavra-passe com 12 a 256 caracteres e um perfil válido." });
+  }
+  try {
+    const crypto = require("node:crypto");
+    const { promisify } = require("node:util");
+    const scrypt = promisify(crypto.scrypt);
+    const salt = crypto.randomBytes(16);
+    const hash = await scrypt(password, salt, 64);
+    const passwordHash = "scrypt$" + salt.toString("base64url") + "$" + hash.toString("base64url");
+    const result = await pool.query(
+      "INSERT INTO users(username,password_hash,role) VALUES($1,$2,$3) RETURNING id,username,role,active,created_at,updated_at",
+      [username,passwordHash,role]
+    );
+    res.status(201).json({ user: result.rows[0] });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "Este nome de utilizador já existe." });
+    next(error);
+  }
+});
+
+router.put("/users/:id", ...write, async (req, res, next) => {
+  const role = req.body?.role;
+  const active = req.body?.active;
+  if (!["operator", "administrator"].includes(role) || typeof active !== "boolean" ||
+      !/^\\d+$/.test(String(req.params.id))) {
+    return res.status(400).json({ error: "Dados de utilizador inválidos." });
+  }
+  if (String(req.user.id) === String(req.params.id) && (role !== "administrator" || active !== true)) {
+    return res.status(400).json({ error: "Não pode desativar ou retirar o perfil de administrador da sua própria conta." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Serialize privilege changes so two administrators cannot simultaneously remove the final administrator.
+    await client.query("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
+    const current = await client.query("SELECT id,role,active FROM users WHERE id=$1 FOR UPDATE", [req.params.id]);
+    if (!current.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Utilizador não encontrado." });
+    }
+    const wasAdmin = current.rows[0].role === "administrator" && current.rows[0].active;
+    const remainsAdmin = role === "administrator" && active;
+    if (wasAdmin && !remainsAdmin) {
+      const count = await client.query("SELECT COUNT(*)::int AS total FROM users WHERE role='administrator' AND active=TRUE");
+      if (count.rows[0].total <= 1) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "Não é possível remover o último administrador ativo." });
+      }
+    }
+    const updated = await client.query(
+      "UPDATE users SET role=$1,active=$2,updated_at=NOW() WHERE id=$3 RETURNING id,username,role,active,created_at,updated_at",
+      [role,active,req.params.id]
+    );
+    if (!active || role !== current.rows[0].role) {
+      await client.query("DELETE FROM sessions WHERE sess->>'userId'=$1", [String(req.params.id)]);
+    }
+    await client.query("COMMIT");
+    res.json({ user: updated.rows[0] });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+
+router.post("/users/:id/password", ...write, async (req, res, next) => {
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!/^\\d+$/.test(String(req.params.id)) || password.length < 12 || password.length > 256) {
+    return res.status(400).json({ error: "A palavra-passe deve ter entre 12 e 256 caracteres." });
+  }
+  try {
+    const crypto = require("node:crypto");
+    const { promisify } = require("node:util");
+    const scrypt = promisify(crypto.scrypt);
+    const salt = crypto.randomBytes(16);
+    const hash = await scrypt(password, salt, 64);
+    const passwordHash = "scrypt$" + salt.toString("base64url") + "$" + hash.toString("base64url");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const updated = await client.query(
+        "UPDATE users SET password_hash=$1,updated_at=NOW() WHERE id=$2 RETURNING id",
+        [passwordHash,req.params.id]
+      );
+      if (!updated.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "Utilizador não encontrado." });
+      }
+      await client.query("DELETE FROM sessions WHERE sess->>'userId'=$1", [String(req.params.id)]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally { client.release(); }
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
 // Sales dashboard, aggregates and order history
 router.get("/sales", ...admin, async (_req, res, next) => {
   try {
