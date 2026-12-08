@@ -294,6 +294,82 @@ router.post("/users/:id/password", ...write, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Events and event-level sales metrics
+router.get("/events", ...admin, async (_req, res, next) => {
+  try {
+    const [events, unassigned] = await Promise.all([
+      pool.query(
+        "SELECT e.id,e.name,e.start_date,e.end_date,e.status,e.created_at,e.closed_at," +
+        "COUNT(o.id) FILTER (WHERE o.status='completed')::int AS order_count," +
+        "COALESCE(SUM(o.total) FILTER (WHERE o.status='completed'),0) AS revenue," +
+        "COALESCE((SELECT SUM(oi.quantity) FROM orders ox JOIN order_items oi ON oi.order_id=ox.id WHERE ox.event_id=e.id AND ox.status='completed'),0)::int AS items_sold " +
+        "FROM events e LEFT JOIN orders o ON o.event_id=e.id GROUP BY e.id ORDER BY e.created_at DESC,e.id DESC"
+      ),
+      pool.query(
+        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS order_count," +
+        "COALESCE(SUM(total) FILTER (WHERE status='completed'),0) AS revenue " +
+        "FROM orders WHERE event_id IS NULL"
+      )
+    ]);
+    res.json({ events: events.rows, unassigned: unassigned.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.post("/events", ...write, async (req, res, next) => {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const startDate = req.body?.startDate;
+  const endDate = req.body?.endDate;
+  const validDate = (value) => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value)) && new Date(value + "T00:00:00Z").toISOString().slice(0,10) === value;
+  if (!name || name.length > 160 || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
+    return res.status(400).json({ error: "Indique um nome e um intervalo de datas válido." });
+  }
+  try {
+    const result = await pool.query(
+      "INSERT INTO events(name,start_date,end_date) VALUES($1,$2,$3) RETURNING id,name,start_date,end_date,status,created_at,closed_at",
+      [name,startDate,endDate]
+    );
+    res.status(201).json({ event: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.post("/events/:id/activate", ...write, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE");
+    const active = await client.query("SELECT id FROM events WHERE status='active'");
+    if (active.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "Já existe um evento ativo. Termine-o antes de iniciar outro." });
+    }
+    const result = await client.query(
+      "UPDATE events SET status='active',closed_at=NULL WHERE id=$1 AND status='planned' RETURNING id,name,start_date,end_date,status",
+      [req.params.id]
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Evento não encontrado ou já terminado." });
+    }
+    await client.query("COMMIT");
+    res.json({ event: result.rows[0] });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+
+router.post("/events/:id/close", ...write, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "UPDATE events SET status='closed',closed_at=NOW() WHERE id=$1 AND status='active' RETURNING id,name,status,closed_at",
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Evento ativo não encontrado." });
+    res.json({ event: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 // Sales dashboard, aggregates and order history
 router.get("/sales", ...admin, async (_req, res, next) => {
   try {
@@ -303,7 +379,7 @@ router.get("/sales", ...admin, async (_req, res, next) => {
       pool.query("SELECT item_name AS name,SUM(quantity)::int AS quantity,SUM(line_total) AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed' GROUP BY item_name ORDER BY revenue DESC"),
       pool.query("SELECT category_name AS name,SUM(quantity)::int AS quantity,SUM(line_total) AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed' GROUP BY category_name ORDER BY revenue DESC"),
       pool.query("SELECT station_name AS name,SUM(quantity)::int AS quantity,SUM(line_total) AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed' GROUP BY station_name ORDER BY revenue DESC"),
-      pool.query("SELECT o.id,o.order_number,o.status,o.total,o.created_at,u.username,COALESCE(json_agg(json_build_object('name',oi.item_name,'quantity',oi.quantity) ORDER BY oi.id) FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN users u ON u.id=o.created_by LEFT JOIN order_items oi ON oi.order_id=o.id GROUP BY o.id,u.username ORDER BY o.created_at DESC LIMIT 30")
+      pool.query("SELECT o.id,o.order_number,o.status,o.total,o.created_at,e.name AS event_name,u.username,COALESCE(json_agg(json_build_object('name',oi.item_name,'quantity',oi.quantity) ORDER BY oi.id) FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN users u ON u.id=o.created_by LEFT JOIN order_items oi ON oi.order_id=o.id GROUP BY o.id,u.username ORDER BY o.created_at DESC LIMIT 30")
     ]);
     res.json({ stats: stats.rows[0], stock: stock.rows, byItem: byItem.rows, byCategory: byCategory.rows, byStation: byStation.rows, recent: recent.rows });
   } catch (error) { next(error); }
@@ -383,24 +459,26 @@ router.get("/sales/export", ...admin, async (_req, res, next) => {
 
 router.get("/backup", ...admin, async (_req, res, next) => {
   try {
-    const [stations,categories,items,settings,orders,orderItems] = await Promise.all([
+    const [stations,categories,items,settings,orders,orderItems,events] = await Promise.all([
       pool.query("SELECT * FROM stations ORDER BY id"),
       pool.query("SELECT * FROM categories ORDER BY id"),
       pool.query("SELECT * FROM items ORDER BY id"),
       pool.query("SELECT key,value FROM settings ORDER BY key"),
       pool.query("SELECT * FROM orders ORDER BY id"),
-      pool.query("SELECT * FROM order_items ORDER BY id")
+      pool.query("SELECT * FROM order_items ORDER BY id"),
+      pool.query("SELECT * FROM events ORDER BY id")
     ]);
     res.json({
       format: "APFinzesPOS-backup",
-      version: 1,
+      version: 2,
       createdAt: new Date().toISOString(),
       stations: stations.rows,
       categories: categories.rows,
       items: items.rows,
       settings: settings.rows,
       orders: orders.rows,
-      orderItems: orderItems.rows
+      orderItems: orderItems.rows,
+      events: events.rows
     });
   } catch (error) { next(error); }
 });
@@ -408,8 +486,8 @@ router.get("/backup", ...admin, async (_req, res, next) => {
 router.post("/backup/restore", ...write, async (req, res, next) => {
   const data = req.body;
   const arrays = ["stations","categories","items","settings","orders","orderItems"];
-  if (!data || data.format !== "APFinzesPOS-backup" || data.version !== 1 ||
-      arrays.some((key) => !Array.isArray(data[key])) ||
+  if (!data || data.format !== "APFinzesPOS-backup" || ![1,2].includes(data.version) ||
+      arrays.some((key) => !Array.isArray(data[key])) || (data.version === 2 && !Array.isArray(data.events)) ||
       data.stations.length > 500 || data.categories.length > 500 ||
       data.items.length > 10000 || data.orders.length > 100000 ||
       data.orderItems.length > 500000 || data.settings.length > 100) {
@@ -420,6 +498,7 @@ router.post("/backup/restore", ...write, async (req, res, next) => {
     await client.query("BEGIN");
     await client.query("DELETE FROM order_items");
     await client.query("DELETE FROM orders");
+    await client.query("DELETE FROM events");
     await client.query("DELETE FROM items");
     await client.query("DELETE FROM categories");
     await client.query("DELETE FROM stations");
@@ -437,15 +516,19 @@ router.post("/backup/restore", ...write, async (req, res, next) => {
     for (const s of data.settings) {
       await client.query("INSERT INTO settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())", [s.key,JSON.stringify(s.value)]);
     }
+    for (const e of (data.events || [])) {
+      await client.query("INSERT INTO events(id,name,start_date,end_date,status,created_at,closed_at) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7)",
+        [e.id,e.name,e.start_date,e.end_date,e.status,e.created_at,e.closed_at]);
+    }
     for (const o of data.orders) {
-      await client.query("INSERT INTO orders(id,order_number,status,total,idempotency_key,created_by,created_at,cancelled_by,cancelled_at) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-        [o.id,o.order_number,o.status,o.total,o.idempotency_key,o.created_by,o.created_at,o.cancelled_by,o.cancelled_at]);
+      await client.query("INSERT INTO orders(id,order_number,status,total,idempotency_key,created_by,created_at,cancelled_by,cancelled_at,event_id) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        [o.id,o.order_number,o.status,o.total,o.idempotency_key,o.created_by,o.created_at,o.cancelled_by,o.cancelled_at,o.event_id || null]);
     }
     for (const i of data.orderItems) {
       await client.query("INSERT INTO order_items(id,order_id,item_id,item_name,category_name,station_name,unit_price,quantity,line_total) OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         [i.id,i.order_id,i.item_id,i.item_name,i.category_name,i.station_name,i.unit_price,i.quantity,i.line_total]);
     }
-    for (const table of ["stations","categories","items","orders","order_items"]) {
+    for (const table of ["stations","categories","items","events","orders","order_items"]) {
       await client.query("SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE((SELECT MAX(id) FROM " + table + "),1),EXISTS(SELECT 1 FROM " + table + "))", [table]);
     }
     await client.query("COMMIT");
