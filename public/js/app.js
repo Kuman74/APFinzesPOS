@@ -528,7 +528,7 @@ async function checkout() {
     order = result.order;
     await loadPage();
   } catch (error) {
-    if (error.status && error.status < 500) state.checkoutKey = null;
+    if (error.status && error.status < 500 && error.status !== 429) state.checkoutKey = null;
     renderProducts();
     setFeedback(
       error.message + " O pedido mantém-se no cesto; pode tentar novamente.",
