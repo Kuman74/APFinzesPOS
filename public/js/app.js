@@ -336,6 +336,10 @@ function printStationTickets(printWindow, order) {
     groups.get(line.station_name).push(line);
   }
 
+  const maxStationLines = Math.max(1, ...[...groups.values()].map((lines) => lines.length));
+  // Chromium needs a concrete page height; "auto" is ignored by some print drivers.
+  const pageHeightMm = Math.max(55, 38 + maxStationLines * 10);
+
   const createdAt = new Date(order.created_at);
   const dateText = new Intl.DateTimeFormat("pt-PT", {
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -368,7 +372,7 @@ function printStationTickets(printWindow, order) {
 <meta charset="utf-8">
 <title>Pedido #${escapeHtml(order.order_number)}</title>
 <style>
-  @page { size: 80mm auto; margin: 3mm; }
+  @page { size: 80mm ${pageHeightMm}mm; margin: 3mm; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; color: #000; }
   body {
@@ -384,10 +388,12 @@ function printStationTickets(printWindow, order) {
     width: 100%;
     padding: 0 0 5mm;
     margin: 0;
-    page-break-after: always;
-    break-after: page;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
-  .ticket--last { page-break-after: auto; break-after: auto; }
+  .ticket--last { page-break-after: auto !important; break-after: auto !important; }
   h1 {
     margin: 0 0 2.5mm;
     padding: 0;
