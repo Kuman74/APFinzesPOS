@@ -128,6 +128,26 @@ router.post("/items", ...write, async (req, res, next) => {
   } finally { client.release(); }
 });
 
+router.put("/items/order", ...write, async (req, res, next) => {
+  const { categoryId, ids } = req.body || {};
+  if (!/^\d+$/.test(String(categoryId)) || !Array.isArray(ids) || ids.length > 500 ||
+      ids.some((id) => !/^\d+$/.test(String(id)))) {
+    return res.status(400).json({ error: "Ordem de artigos inválida." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (let i = 0; i < ids.length; i++) {
+      await client.query("UPDATE items SET sort_order=$1,updated_at=NOW() WHERE id=$2 AND category_id=$3", [i + 1, ids[i], categoryId]);
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+
 router.put("/items/:id", ...write, async (req, res, next) => {
   const { categoryId, name, price, stock = null, stationName, sortOrder = 0, active = true } = req.body || {};
   if (!/^\d+$/.test(String(categoryId)) || !validName(name, 160) || !validPrice(price) || !validStock(stock) || !validName(stationName) || typeof active !== "boolean") {
