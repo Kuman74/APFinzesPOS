@@ -375,7 +375,7 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function printStationTickets(printWindow, order) {
+async function printStationTickets(order) {
   const groups = new Map();
   for (const line of order.items) {
     if (!groups.has(line.station_name)) groups.set(line.station_name, []);
@@ -412,13 +412,26 @@ function printStationTickets(printWindow, order) {
       </section>`;
   }).join("");
 
-  printWindow.document.open();
-  printWindow.document.write(`<!doctype html>
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = "position: fixed; width: 0; height: 0; border: 0;";
+  const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+  frame.srcdoc = `<!doctype html>
 <html lang="pt-PT">
-<head>
-<meta charset="utf-8">
-<title>Pedido #${escapeHtml(order.order_number)}</title>
-<style>
+<head><meta charset="utf-8"><title>Pedido #${escapeHtml(order.order_number)}</title></head>
+<body>${pages}</body>
+</html>`;
+
+  document.getElementById("ticket-print-frame")?.remove();
+  frame.id = "ticket-print-frame";
+  document.body.append(frame);
+  await loaded;
+
+  const printWindow = frame.contentWindow;
+  // A constructed stylesheet keeps the print layout compatible with the page's CSP.
+  const ticketStyles = new printWindow.CSSStyleSheet();
+  ticketStyles.replaceSync(`
   @page { size: 80mm ${pageHeightMm}mm; margin: 3mm; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; color: #000; }
@@ -478,35 +491,13 @@ function printStationTickets(printWindow, order) {
   }
   .quantity { white-space: nowrap; }
   .item-name { min-width: 0; }
-  @media screen {
-    body { padding: 8mm 0; }
-    .ticket {
-      width: 74mm;
-      min-height: 38mm;
-      padding: 5mm;
-      margin: 0 auto 8mm;
-      border: 1px dashed #aaa;
-      box-shadow: 0 2px 8px #00000012;
-    }
-  }
-</style>
-</head>
-<body>${pages}</body>
-</html>`);
-  printWindow.document.close();
-  printWindow.focus();
+  `);
+  frame.contentDocument.adoptedStyleSheets = [ticketStyles];
   printWindow.print();
 }
 
 async function checkout() {
   if (state.submitting || state.basket.size === 0) return;
-
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) {
-    setFeedback("Permita pop-ups para imprimir os talões.", "error");
-    return;
-  }
-  printWindow.document.write("<p>A preparar talões…</p>");
 
   state.submitting = true;
   if (!state.checkoutKey) state.checkoutKey = crypto.randomUUID();
@@ -514,6 +505,7 @@ async function checkout() {
   renderBasket();
   setFeedback("");
 
+  let order;
   try {
     const csrf = await fetchJson("/api/auth/csrf");
     const result = await fetchJson("/api/orders", {
@@ -533,13 +525,9 @@ async function checkout() {
 
     state.basket.clear();
     state.checkoutKey = null;
-    const order = result.order;
-    printStationTickets(printWindow, order);
-    setFeedback("Venda #" + order.order_number + " registada com sucesso.", "success");
+    order = result.order;
     await loadPage();
-    setFeedback("Venda #" + order.order_number + " registada com sucesso.", "success");
   } catch (error) {
-    printWindow.close();
     if (error.status && error.status < 500) state.checkoutKey = null;
     renderProducts();
     setFeedback(
@@ -549,6 +537,16 @@ async function checkout() {
   } finally {
     state.submitting = false;
     renderBasket();
+  }
+
+  if (!order) return;
+
+  const confirmation = "Venda #" + order.order_number + " registada com sucesso.";
+  setFeedback(confirmation, "success");
+  try {
+    await printStationTickets(order);
+  } catch {
+    setFeedback(confirmation + " Não foi possível abrir a impressão dos talões.", "error");
   }
 }
 
