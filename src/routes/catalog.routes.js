@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get("/", requireAuth, async (_req, res, next) => {
   try {
-    const [categoriesResult, itemsResult] = await Promise.all([
+    const [categoriesResult, itemsResult, settingsResult] = await Promise.all([
       pool.query(
         "SELECT id, name, colour_class, sort_order " +
         "FROM categories WHERE active = TRUE " +
@@ -21,12 +21,15 @@ router.get("/", requireAuth, async (_req, res, next) => {
         "JOIN stations s ON s.id = i.station_id " +
         "WHERE i.active = TRUE AND c.active = TRUE AND s.active = TRUE " +
         "ORDER BY c.sort_order, i.sort_order, i.name"
-      )
+      ),
+      pool.query("SELECT key, value FROM settings WHERE key IN ('currency','ticket_header')")
     ]);
 
+    const settings = Object.fromEntries(settingsResult.rows.map((row) => [row.key, row.value]));
     res.json({
       categories: categoriesResult.rows,
-      items: itemsResult.rows
+      items: itemsResult.rows,
+      settings
     });
   } catch (error) {
     next(error);
