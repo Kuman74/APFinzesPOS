@@ -60,6 +60,11 @@ async function loadPage() {
     state.items = catalogue.items;
     state.currencySymbol = catalogue.settings.currency || "€";
     state.ticketHeader = catalogue.settings.ticket_header || "";
+    const eventBanner = document.getElementById("active-event-banner");
+    if (eventBanner && catalogue.activeEvent) {
+      eventBanner.textContent = "Evento ativo: " + catalogue.activeEvent.name;
+      eventBanner.hidden = false;
+    }
     elements.operator.textContent = account.user.username;
     const adminLink = document.getElementById("admin-link");
     if (adminLink && account.user.role === "administrator") adminLink.hidden = false;
