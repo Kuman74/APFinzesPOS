@@ -90,6 +90,8 @@ function renderMenu() {
         <label>Categoria<select data-field="item-category" data-id="${item.id}">${categories.map((c) => `<option value="${c.id}" ${c.id === item.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
         <div class="admin-actions">
           <button class="button button--primary" data-action="save-item" data-id="${item.id}">Guardar</button>
+          <button class="button" data-action="move-item" data-id="${item.id}" data-category-id="${category.id}" data-direction="-1">↑</button>
+          <button class="button" data-action="move-item" data-id="${item.id}" data-category-id="${category.id}" data-direction="1">↓</button>
           <button class="button button--danger" data-action="delete-item" data-id="${item.id}">Apagar</button>
         </div>
       </div>`).join("")}
@@ -187,6 +189,16 @@ async function handleAction(button) {
   if (action === "delete-category") {
     if (!confirm("Apagar esta categoria e desativar os seus artigos?")) return;
     await mutate("/api/admin/categories/" + id, "DELETE");
+    return loadTab("menu");
+  }
+  if (action === "move-item") {
+    const categoryId = button.dataset.categoryId;
+    const items = menuData.items.filter((item) => item.active && String(item.category_id) === String(categoryId));
+    const index = items.findIndex((item) => String(item.id) === String(id));
+    const target = index + Number(button.dataset.direction);
+    if (target < 0 || target >= items.length) return;
+    [items[index], items[target]] = [items[target], items[index]];
+    await mutate("/api/admin/items/order", "PUT", { categoryId, ids: items.map((item) => item.id) });
     return loadTab("menu");
   }
   if (action === "delete-item") {
