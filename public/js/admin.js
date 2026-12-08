@@ -6,6 +6,7 @@ let activeTab = "menu";
 let menuData = null;
 let salesData = null;
 let settingsData = null;
+let usersData = null;
 
 async function api(url, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers || {}) };
@@ -51,6 +52,9 @@ async function loadTab(tab = activeTab) {
     } else if (tab === "sales") {
       salesData = await api("/api/admin/sales");
       renderSales();
+    } else if (tab === "users") {
+      usersData = await api("/api/admin/users");
+      renderUsers();
     } else {
       settingsData = await api("/api/admin/settings");
       renderSettings();
@@ -128,6 +132,35 @@ function renderSales() {
   </tbody></table></div><p class="muted">A anulação repõe o stock dos artigos que ainda existem e têm stock limitado.</p></section>`;
   contentEl.innerHTML = html;
 }
+function renderUsers() {
+  const rows = usersData.users.map((user) => {
+    const isSelf = String(user.id) === String(window.currentAdminId);
+    return `<tr>
+      <td><strong>${esc(user.username)}</strong><small class="muted">Criado em ${esc(new Date(user.created_at).toLocaleDateString("pt-PT"))}</small></td>
+      <td><select data-user-role="${user.id}" aria-label="Perfil de ${esc(user.username)}">
+        <option value="operator" ${user.role === "operator" ? "selected" : ""}>Operador</option>
+        <option value="administrator" ${user.role === "administrator" ? "selected" : ""}>Administrador</option>
+      </select></td>
+      <td><label class="user-active"><input type="checkbox" data-user-active="${user.id}" ${user.active ? "checked" : ""} ${isSelf ? "disabled" : ""}> Ativo</label></td>
+      <td><div class="admin-actions"><button class="button button--primary" data-action="save-user" data-id="${user.id}">Guardar</button>
+      <button class="button" data-action="reset-user-password" data-id="${user.id}">Alterar palavra-passe</button></div></td>
+    </tr>`;
+  }).join("");
+  contentEl.innerHTML = `<section class="admin-card">
+    <h2>Criar utilizador</h2>
+    <p class="muted">Os nomes de utilizador aceitam letras minúsculas, números, ponto, hífen e underscore. A palavra-passe deve ter pelo menos 12 caracteres.</p>
+    <div class="user-create-form">
+      <label>Nome de utilizador<input id="new-user-name" maxlength="80" autocomplete="off" placeholder="ex.: operador1"></label>
+      <label>Palavra-passe inicial<input id="new-user-password" type="password" minlength="12" maxlength="256" autocomplete="new-password"></label>
+      <label>Perfil<select id="new-user-role"><option value="operator">Operador</option><option value="administrator">Administrador</option></select></label>
+      <button class="button button--primary" data-action="create-user">Criar utilizador</button>
+    </div>
+  </section>
+  <section class="admin-card"><h2>Contas existentes</h2><div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th>Utilizador</th><th>Perfil</th><th>Estado</th><th>Operações</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="4">Não existem utilizadores.</td></tr>'}</tbody>
+  </table></div><p class="muted">Desativar uma conta termina as sessões existentes. A última conta de administrador ativa não pode ser desativada ou convertida em operador.</p></section>`;
+}
 function renderSettings() {
   const s = settingsData.settings;
   contentEl.innerHTML = `<section class="admin-card settings-card">
@@ -170,6 +203,28 @@ async function saveItem(id) {
 async function handleAction(button) {
   const action = button.dataset.action;
   const id = button.dataset.id;
+  if (action === "create-user") {
+    const username = document.getElementById("new-user-name").value.trim();
+    const password = document.getElementById("new-user-password").value;
+    const role = document.getElementById("new-user-role").value;
+    await mutate("/api/admin/users", "POST", { username, password, role });
+    message("Utilizador criado.");
+    return loadTab("users");
+  }
+  if (action === "save-user") {
+    const role = document.querySelector(`[data-user-role="${id}"]`).value;
+    const active = document.querySelector(`[data-user-active="${id}"]`).checked;
+    await mutate("/api/admin/users/" + id, "PUT", { role, active });
+    message("Utilizador atualizado. As sessões anteriores foram terminadas quando necessário.");
+    return loadTab("users");
+  }
+  if (action === "reset-user-password") {
+    const password = prompt("Nova palavra-passe (mínimo 12 caracteres):");
+    if (password === null) return;
+    await mutate("/api/admin/users/" + id + "/password", "POST", { password });
+    message("Palavra-passe alterada. As sessões anteriores foram terminadas.");
+    return loadTab("users");
+  }
   if (action === "save-category") return saveCategory(id);
   if (action === "save-item") return saveItem(id);
   if (action === "add-category") {
@@ -276,6 +331,7 @@ document.getElementById("logout-button").addEventListener("click", async () => {
   try {
     const account = await api("/api/auth/me");
     if (account.user.role !== "administrator") { window.location.assign("/"); return; }
+    window.currentAdminId = account.user.id;
     document.getElementById("admin-user").textContent = account.user.username;
     await loadTab("menu");
   } catch (error) { message(error.message, true); }
