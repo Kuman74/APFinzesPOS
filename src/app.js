@@ -1,6 +1,7 @@
 const express = require("express");
 const helmet = require("helmet");
 const path = require("node:path");
+const { MINUTE, limitByIp } = require("./middleware/rate-limit");
 const authRoutes = require("./routes/auth.routes");
 const catalogRoutes = require("./routes/catalog.routes");
 const orderRoutes = require("./routes/orders.routes");
@@ -29,6 +30,10 @@ app.use(helmet({
     }
   }
 }));
+app.use("/api", limitByIp({ limit: 600, windowMs: MINUTE }, "Demasiados pedidos à API."));
+app.post("/api/auth/login", limitByIp(
+  { limit: 30, windowMs: 15 * MINUTE }, "Demasiadas tentativas de início de sessão."
+));
 app.use(express.json({ limit: "10mb" }));
 app.use(sessionMiddleware);
 

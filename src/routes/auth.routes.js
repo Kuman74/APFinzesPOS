@@ -9,36 +9,18 @@ const {
   requireCsrf
 } = require("../middleware/session");
 
+const { MINUTE, clientIp, createRateLimit, limitByIp, sendRateLimit } = require("../middleware/rate-limit");
+
 const router = express.Router();
 const scrypt = promisify(crypto.scrypt);
-const loginAttempts = new Map();
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_ATTEMPTS = 5;
-
-function getAttemptKey(req, username) {
-  return (req.ip || "unknown") + ":" + String(username || "").toLowerCase();
-}
-
-function isRateLimited(key) {
-  const now = Date.now();
-  const current = loginAttempts.get(key);
-  if (!current || current.resetAt <= now) {
-    loginAttempts.set(key, { count: 0, resetAt: now + WINDOW_MS });
-    return false;
-  }
-  return current.count >= MAX_ATTEMPTS;
-}
-
-function recordFailure(key) {
-  const entry = loginAttempts.get(key) || { count: 0, resetAt: Date.now() + WINDOW_MS };
-  entry.count += 1;
-  loginAttempts.set(key, entry);
-  if (loginAttempts.size > 2000) {
-    for (const [candidate, value] of loginAttempts) {
-      if (value.resetAt <= Date.now()) loginAttempts.delete(candidate);
-    }
-  }
-}
+const loginAttempts = createRateLimit({
+  limit: 5,
+  windowMs: 15 * MINUTE,
+  cooldown: (count) => count === 5 ? 15 * MINUTE : 1000 * (2 ** count)
+});
+const accountAttempts = createRateLimit({ limit: 20, windowMs: 15 * MINUTE });
+const anonymousCsrfLimit = limitByIp({ limit: 60, windowMs: MINUTE }, "Demasiados pedidos de sessão.");
+const loginLimitMessage = "Demasiadas tentativas de início de sessão.";
 
 function validPassword(password, stored) {
   const parts = String(stored || "").split("$");
@@ -51,7 +33,10 @@ function validPassword(password, stored) {
   );
 }
 
-router.get("/csrf", async (req, res, next) => {
+router.get("/csrf", (req, res, next) => {
+  if (req.sessionId && req.sessionData) return next();
+  return anonymousCsrfLimit(req, res, next);
+}, async (req, res, next) => {
   try {
     if (req.sessionId && req.sessionData) {
       return res.json({ csrfToken: req.sessionData.csrfToken });
@@ -67,15 +52,19 @@ router.get("/csrf", async (req, res, next) => {
 
 router.post("/login", requireCsrf, async (req, res, next) => {
   try {
-    const username = String(req.body.username || "").trim().toLowerCase();
-    const password = typeof req.body.password === "string" ? req.body.password : "";
-    const key = getAttemptKey(req, username);
+    const { username: suppliedUsername, password: suppliedPassword } = req.body || {};
+    const username = typeof suppliedUsername === "string" ? suppliedUsername.trim().toLowerCase() : "";
+    const password = typeof suppliedPassword === "string" ? suppliedPassword : "";
 
     if (username.length < 1 || username.length > 80 || password.length > 256) {
       return res.status(400).json({ error: "Invalid username or password" });
     }
-    if (isRateLimited(key)) {
-      return res.status(429).json({ error: "Too many login attempts. Try again later." });
+    const attempt = loginAttempts.take(JSON.stringify([clientIp(req), username]));
+    if (attempt.retryAfter) return sendRateLimit(res, attempt.retryAfter, loginLimitMessage);
+
+    const accountAttempt = accountAttempts.take(username);
+    if (accountAttempt.retryAfter) {
+      return sendRateLimit(res, accountAttempt.retryAfter, loginLimitMessage);
     }
 
     const result = await pool.query(
@@ -87,11 +76,10 @@ router.post("/login", requireCsrf, async (req, res, next) => {
     const accepted = user ? await validPassword(password, user.password_hash) : false;
 
     if (!accepted) {
-      recordFailure(key);
       return res.status(401).json({ error: "Invalid username or password" });
     }
 
-    loginAttempts.delete(key);
+    attempt.clear();
     if (req.sessionId) {
       await pool.query("DELETE FROM sessions WHERE sid = $1", [req.sessionId]);
     }
