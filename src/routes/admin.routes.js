@@ -319,7 +319,7 @@ router.post("/events", ...write, async (req, res, next) => {
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   const startDate = req.body?.startDate;
   const endDate = req.body?.endDate;
-  const validDate = (value) => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+  const validDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     !Number.isNaN(Date.parse(value)) && new Date(value + "T00:00:00Z").toISOString().slice(0,10) === value;
   if (!name || name.length > 160 || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
     return res.status(400).json({ error: "Indique um nome e um intervalo de datas válido." });
