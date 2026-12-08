@@ -162,3 +162,25 @@ h2 { font-size: 21px; }
   .product-card { min-height: 116px; padding: 13px; }
   .basket { min-height: 390px; }
 }
+
+
+/* Category colour coding */
+.category-button[data-colour="food"],
+.product-card[data-colour="food"],
+.basket-line[data-colour="food"] { --category-colour: #b85c38; --category-soft: #fbede7; }
+.category-button[data-colour="hot"],
+.product-card[data-colour="hot"],
+.basket-line[data-colour="hot"] { --category-colour: #d97706; --category-soft: #fff3df; }
+.category-button[data-colour="cold"],
+.product-card[data-colour="cold"],
+.basket-line[data-colour="cold"] { --category-colour: #2878b8; --category-soft: #e8f3fc; }
+.category-button[data-colour="dessert"],
+.product-card[data-colour="dessert"],
+.basket-line[data-colour="dessert"] { --category-colour: #8056a8; --category-soft: #f2eafa; }
+.category-button[data-colour] { border-color: color-mix(in srgb, var(--category-colour) 38%, white); }
+.category-button[data-colour][aria-pressed="true"] { background: var(--category-colour); border-color: var(--category-colour); color: #fff; }
+.product-card[data-colour] { border-top: 5px solid var(--category-colour); }
+.product-card[data-colour]:hover:not(:disabled) { border-color: var(--category-colour); }
+.product-card[data-colour] .product-card__price { color: var(--category-colour); }
+.basket-line[data-colour] { border-left: 4px solid var(--category-colour); padding-left: 10px; }
+.basket-line[data-colour] .basket-line__subtotal { color: var(--category-colour); }
