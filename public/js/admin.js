@@ -7,6 +7,7 @@ let menuData = null;
 let salesData = null;
 let settingsData = null;
 let usersData = null;
+let eventsData = null;
 
 async function api(url, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers || {}) };
@@ -49,6 +50,9 @@ async function loadTab(tab = activeTab) {
     if (tab === "menu") {
       menuData = await api("/api/admin/menu");
       renderMenu();
+    } else if (tab === "events") {
+      eventsData = await api("/api/admin/events");
+      renderEvents();
     } else if (tab === "sales") {
       salesData = await api("/api/admin/sales");
       renderSales();
@@ -106,6 +110,39 @@ function renderMenu() {
   html += `<datalist id="station-options">${menuData.stations.filter((s) => s.active).map((s) => `<option value="${esc(s.name)}">`).join("")}</datalist>`;
   contentEl.innerHTML = html;
 }
+function renderEvents() {
+  const active = eventsData.events.find((event) => event.status === "active");
+  const cards = eventsData.events.map((event) => {
+    const status = event.status === "active" ? "Ativo" : event.status === "closed" ? "Terminado" : "Planeado";
+    const dates = new Date(event.start_date).toLocaleDateString("pt-PT") + " – " + new Date(event.end_date).toLocaleDateString("pt-PT");
+    return `<article class="admin-card event-card">
+      <div class="event-card__heading"><div><h2>${esc(event.name)}</h2><p class="muted">${dates}</p></div><span class="event-status event-status--${event.status}">${status}</span></div>
+      <div class="admin-stats">
+        <div class="admin-stat"><span>Vendas</span><strong>${money(event.revenue)}</strong></div>
+        <div class="admin-stat"><span>Pedidos concluídos</span><strong>${Number(event.order_count)}</strong></div>
+        <div class="admin-stat"><span>Artigos vendidos</span><strong>${Number(event.items_sold)}</strong></div>
+      </div>
+      ${event.status === "planned" ? `<button class="button button--primary" data-action="activate-event" data-id="${event.id}" ${active ? "disabled" : ""}>Iniciar evento</button>` : ""}
+      ${event.status === "active" ? `<button class="button button--danger" data-action="close-event" data-id="${event.id}">Terminar evento</button>` : ""}
+    </article>`;
+  }).join("");
+  contentEl.innerHTML = `<section class="admin-card">
+    <h2>Criar evento</h2>
+    <p class="muted">Um evento pode durar um ou vários dias. As datas são informativas; o registo de vendas começa quando o evento é iniciado manualmente.</p>
+    <div class="event-create-form">
+      <label>Nome<input id="event-name" maxlength="160" placeholder="Ex.: Festa de Natal"></label>
+      <label>Data de início<input id="event-start" type="date" required></label>
+      <label>Data de fim<input id="event-end" type="date" required></label>
+      <button class="button button--primary" data-action="create-event">Criar evento</button>
+    </div>
+    ${active ? `<p class="event-active-note">Evento ativo: <strong>${esc(active.name)}</strong>. Novas vendas serão associadas a este evento.</p>` : '<p class="muted">Não existe nenhum evento ativo. As vendas serão registadas como “Sem evento”.</p>'}
+  </section>
+  <div class="event-list">${cards || '<section class="admin-card">Ainda não existem eventos.</section>'}</div>
+  <section class="admin-card"><h2>Vendas sem evento</h2><div class="admin-stats">
+    <div class="admin-stat"><span>Vendas</span><strong>${money(eventsData.unassigned.revenue)}</strong></div>
+    <div class="admin-stat"><span>Pedidos concluídos</span><strong>${Number(eventsData.unassigned.order_count)}</strong></div>
+  </div></section>`;
+}
 function renderTable(title, rows) {
   return `<section class="admin-card"><h2>${title}</h2><div class="admin-table-wrap"><table class="admin-table">
     <thead><tr><th>Nome</th><th class="numeric">Unidades</th><th class="numeric">Total</th></tr></thead>
@@ -127,8 +164,8 @@ function renderSales() {
   html += renderTable("Vendas por categoria", salesData.byCategory);
   html += renderTable("Vendas por posto", salesData.byStation);
   html += `<section class="admin-card"><h2>Stock restante</h2><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Artigo</th><th class="numeric">Stock</th></tr></thead><tbody>${salesData.stock.map((item) => `<tr><td>${esc(item.name)}</td><td class="numeric">${Number(item.stock)}</td></tr>`).join("") || '<tr><td colspan="2">Não existem artigos com stock limitado.</td></tr>'}</tbody></table></div></section>`;
-  html += `<section class="admin-card"><div class="admin-toolbar"><h2>Últimos pedidos</h2><button class="button" data-action="export-csv">Exportar CSV</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Pedido</th><th>Data</th><th>Artigos</th><th>Estado</th><th class="numeric">Total</th><th></th></tr></thead><tbody>
-  ${salesData.recent.map((order) => `<tr><td>#${esc(order.order_number)}</td><td>${esc(new Date(order.created_at).toLocaleString("pt-PT"))}</td><td>${order.items.map((item) => esc(item.quantity) + " × " + esc(item.name)).join(", ")}</td><td>${order.status === "completed" ? "Concluído" : "Anulado"}</td><td class="numeric">${money(order.total)}</td><td>${order.status === "completed" ? `<button class="button button--danger" data-action="cancel-order" data-id="${order.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6">Ainda não existem pedidos.</td></tr>'}
+  html += `<section class="admin-card"><div class="admin-toolbar"><h2>Últimos pedidos</h2><button class="button" data-action="export-csv">Exportar CSV</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Pedido</th><th>Data</th><th>Evento</th><th>Artigos</th><th>Estado</th><th class="numeric">Total</th><th></th></tr></thead><tbody>
+  ${salesData.recent.map((order) => `<tr><td>#${esc(order.order_number)}</td><td>${esc(new Date(order.created_at).toLocaleString("pt-PT"))}</td><td>${esc(order.event_name || "Sem evento")}</td><td>${order.items.map((item) => esc(item.quantity) + " × " + esc(item.name)).join(", ")}</td><td>${order.status === "completed" ? "Concluído" : "Anulado"}</td><td class="numeric">${money(order.total)}</td><td>${order.status === "completed" ? `<button class="button button--danger" data-action="cancel-order" data-id="${order.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7">Ainda não existem pedidos.</td></tr>'}
   </tbody></table></div><p class="muted">A anulação repõe o stock dos artigos que ainda existem e têm stock limitado.</p></section>`;
   contentEl.innerHTML = html;
 }
@@ -203,6 +240,26 @@ async function saveItem(id) {
 async function handleAction(button) {
   const action = button.dataset.action;
   const id = button.dataset.id;
+  if (action === "create-event") {
+    const name = document.getElementById("event-name").value.trim();
+    const startDate = document.getElementById("event-start").value;
+    const endDate = document.getElementById("event-end").value;
+    await mutate("/api/admin/events", "POST", { name, startDate, endDate });
+    message("Evento criado. Inicie-o quando começar a receber vendas.");
+    return loadTab("events");
+  }
+  if (action === "activate-event") {
+    if (!confirm("Iniciar este evento? Todas as novas vendas serão associadas a ele até ser terminado.")) return;
+    await mutate("/api/admin/events/" + id + "/activate", "POST");
+    message("Evento iniciado.");
+    return loadTab("events");
+  }
+  if (action === "close-event") {
+    if (!confirm("Terminar este evento? As vendas seguintes deixam de ser associadas a este evento.")) return;
+    await mutate("/api/admin/events/" + id + "/close", "POST");
+    message("Evento terminado.");
+    return loadTab("events");
+  }
   if (action === "create-user") {
     const username = document.getElementById("new-user-name").value.trim();
     const password = document.getElementById("new-user-password").value;
