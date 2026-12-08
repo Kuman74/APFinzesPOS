@@ -7,6 +7,7 @@ const orderRoutes = require("./routes/orders.routes");
 const adminRoutes = require("./routes/admin.routes");
 const {
   requireAuth,
+  requireRole,
   sessionMiddleware
 } = require("./middleware/session");
 
@@ -50,6 +51,10 @@ app.get("/login", (req, res) => {
 app.get("/", (req, res) => {
   if (!req.user) return res.redirect("/login");
   res.sendFile(path.join(publicDirectory, "index.html"));
+});
+
+app.get("/admin", requireAuth, requireRole("administrator"), (_req, res) => {
+  res.sendFile(path.join(publicDirectory, "admin.html"));
 });
 
 app.get("/index.html", requireAuth, (_req, res) => {
