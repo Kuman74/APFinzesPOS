@@ -40,14 +40,13 @@
       <div class="product-grid" id="products" aria-live="polite">
         <p class="loading">A carregar catálogo…</p>
       </div>
-      <p class="feedback" id="catalogue-feedback" role="status"></p>
     </section>
 
     <aside class="basket" aria-labelledby="basket-title">
       <div class="basket__heading">
         <div>
           <p class="eyebrow">Pedido</p>
-          <h2 id="basket-title">Lista de artigos</h2>
+          <h2 id="basket-title">Pedido atual</h2>
         </div>
         <span class="basket__badge" id="basket-quantity">0</span>
       </div>
@@ -62,7 +61,8 @@
 
       <div class="basket__footer">
         <div class="total-row">
-          <span>Total</span>
+          <span id="basket-summary-quantity">0 artigos</span>
+          <span class="total-row__label">Total</span>
           <strong id="basket-total">0,00 €</strong>
         </div>
         <button class="button button--primary button--wide" id="checkout-button" type="button" disabled>
@@ -71,6 +71,8 @@
         <p class="checkout-note">A venda será registada e os talões serão separados por estação.</p>
       </div>
     </aside>
+    <p class="feedback feedback--toast" id="catalogue-feedback" role="status"></p>
   </main>
 </body>
 </html>
+
