@@ -226,4 +226,147 @@ router.put("/settings", ...write, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+router.get("/sales/export", ...admin, async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT o.order_number,o.created_at,oi.item_name,oi.category_name,oi.station_name,oi.quantity,oi.unit_price,oi.line_total " +
+      "FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.status='completed' ORDER BY o.created_at,o.order_number,oi.id"
+    );
+    const quote = (value) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const rows = [["Pedido","Data","Item","Categoria","Posto","Qtd","Preço","Subtotal"]];
+    for (const row of result.rows) rows.push([
+      row.order_number, new Date(row.created_at).toISOString(), row.item_name,
+      row.category_name, row.station_name, row.quantity, Number(row.unit_price).toFixed(2),
+      Number(row.line_total).toFixed(2)
+    ]);
+    const csv = "\\uFEFF" + rows.map((row) => row.map(quote).join(";")).join("\\r\\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="vendas.csv"');
+    res.send(csv);
+  } catch (error) { next(error); }
+});
+
+router.get("/backup", ...admin, async (_req, res, next) => {
+  try {
+    const [stations,categories,items,settings,orders,orderItems] = await Promise.all([
+      pool.query("SELECT * FROM stations ORDER BY id"),
+      pool.query("SELECT * FROM categories ORDER BY id"),
+      pool.query("SELECT * FROM items ORDER BY id"),
+      pool.query("SELECT key,value FROM settings ORDER BY key"),
+      pool.query("SELECT * FROM orders ORDER BY id"),
+      pool.query("SELECT * FROM order_items ORDER BY id")
+    ]);
+    res.json({
+      format: "APFinzesPOS-backup",
+      version: 1,
+      createdAt: new Date().toISOString(),
+      stations: stations.rows,
+      categories: categories.rows,
+      items: items.rows,
+      settings: settings.rows,
+      orders: orders.rows,
+      orderItems: orderItems.rows
+    });
+  } catch (error) { next(error); }
+});
+
+router.post("/backup/restore", ...write, async (req, res, next) => {
+  const data = req.body;
+  const arrays = ["stations","categories","items","settings","orders","orderItems"];
+  if (!data || data.format !== "APFinzesPOS-backup" || data.version !== 1 ||
+      arrays.some((key) => !Array.isArray(data[key])) ||
+      data.stations.length > 500 || data.categories.length > 500 ||
+      data.items.length > 10000 || data.orders.length > 100000 ||
+      data.orderItems.length > 500000 || data.settings.length > 100) {
+    return res.status(400).json({ error: "Ficheiro de backup inválido ou incompatível." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM order_items");
+    await client.query("DELETE FROM orders");
+    await client.query("DELETE FROM items");
+    await client.query("DELETE FROM categories");
+    await client.query("DELETE FROM stations");
+    await client.query("DELETE FROM settings");
+    for (const s of data.stations) {
+      await client.query("INSERT INTO stations(id,name,sort_order,active) VALUES($1,$2,$3,$4)", [s.id,s.name,s.sort_order,s.active]);
+    }
+    for (const c of data.categories) {
+      await client.query("INSERT INTO categories(id,name,colour_class,sort_order,active) VALUES($1,$2,$3,$4,$5)", [c.id,c.name,c.colour_class,c.sort_order,c.active]);
+    }
+    for (const i of data.items) {
+      await client.query("INSERT INTO items(id,category_id,station_id,name,price,stock,sort_order,active,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        [i.id,i.category_id,i.station_id,i.name,i.price,i.stock,i.sort_order,i.active,i.created_at,i.updated_at]);
+    }
+    for (const s of data.settings) {
+      await client.query("INSERT INTO settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())", [s.key,JSON.stringify(s.value)]);
+    }
+    for (const o of data.orders) {
+      await client.query("INSERT INTO orders(id,order_number,status,total,idempotency_key,created_by,created_at,cancelled_by,cancelled_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [o.id,o.order_number,o.status,o.total,o.idempotency_key,o.created_by,o.created_at,o.cancelled_by,o.cancelled_at]);
+    }
+    for (const i of data.orderItems) {
+      await client.query("INSERT INTO order_items(id,order_id,item_id,item_name,category_name,station_name,unit_price,quantity,line_total) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [i.id,i.order_id,i.item_id,i.item_name,i.category_name,i.station_name,i.unit_price,i.quantity,i.line_total]);
+    }
+    for (const table of ["stations","categories","items","orders","order_items"]) {
+      await client.query("SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE((SELECT MAX(id) FROM " + table + "),1),EXISTS(SELECT 1 FROM " + table + "))", [table]);
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+
+router.post("/reset-menu", ...write, async (_req, res, next) => {
+  const defaults = [
+    ["Comida","food","Cozinha","Bifanas",2.50,1],["Comida","food","Cozinha","Panado",2.50,2],
+    ["Comida","food","Cozinha","Cachorro",2.50,3],["Comida","food","Cozinha","Caldo Verde",2.00,4],
+    ["Bebidas quentes","hot","Bebidas quentes","Café",1.00,1],["Bebidas quentes","hot","Bebidas quentes","Chá",1.00,2],
+    ["Bebidas quentes","hot","Bebidas quentes","Capuccino",1.50,3],["Bebidas quentes","hot","Bebidas quentes","Chocolate Quente",1.50,4],
+    ["Bebidas quentes","hot","Bebidas quentes","Ginga",1.00,5],["Bebidas frias","cold","Bebidas frias","Água",1.00,1],
+    ["Bebidas frias","cold","Bebidas frias","Sumos",1.50,2],["Bebidas frias","cold","Bebidas frias","Mini",1.00,3],
+    ["Sobremesa","food","Sobremesa","Sobremesa",1.00,1]
+  ];
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("UPDATE items SET active=FALSE,updated_at=NOW()");
+    await client.query("UPDATE categories SET active=FALSE");
+    const categoryIds = new Map();
+    const stationIds = new Map();
+    for (const [categoryName,colour,stationName] of defaults) {
+      if (!categoryIds.has(categoryName)) {
+        const result = await client.query(
+          "INSERT INTO categories(name,colour_class,sort_order,active) VALUES($1,$2,$3,TRUE) RETURNING id",
+          [categoryName,colour,categoryIds.size+1]
+        );
+        categoryIds.set(categoryName,result.rows[0].id);
+      }
+      if (!stationIds.has(stationName)) {
+        const result = await client.query(
+          "INSERT INTO stations(name,sort_order,active) VALUES($1,$2,TRUE) ON CONFLICT(name) DO UPDATE SET active=TRUE,sort_order=EXCLUDED.sort_order RETURNING id",
+          [stationName,stationIds.size+1]
+        );
+        stationIds.set(stationName,result.rows[0].id);
+      }
+    }
+    for (const [categoryName,_colour,stationName,itemName,price,position] of defaults) {
+      await client.query(
+        "INSERT INTO items(category_id,station_id,name,price,stock,sort_order,active) VALUES($1,$2,$3,$4,NULL,$5,TRUE)",
+        [categoryIds.get(categoryName),stationIds.get(stationName),itemName,price,position]
+      );
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally { client.release(); }
+});
+
 module.exports = router;
