@@ -6,7 +6,9 @@ const state = {
   selectedCategory: "all",
   basket: new Map(),
   checkoutKey: null,
-  submitting: false
+  submitting: false,
+  currencySymbol: "€",
+  ticketHeader: ""
 };
 
 const elements = {
@@ -22,10 +24,10 @@ const elements = {
   logout: document.getElementById("logout-button")
 };
 
-const euro = new Intl.NumberFormat("pt-PT", {
-  style: "currency",
-  currency: "EUR"
-});
+const numberFormat = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function formatMoney(value) {
+  return numberFormat.format(Number(value)) + " " + state.currencySymbol;
+}
 
 async function fetchJson(url, options = {}) {
   const response = await fetch(url, {
@@ -56,6 +58,8 @@ async function loadPage() {
 
     state.categories = catalogue.categories;
     state.items = catalogue.items;
+    state.currencySymbol = catalogue.settings.currency || "€";
+    state.ticketHeader = catalogue.settings.ticket_header || "";
     elements.operator.textContent = account.user.username;
     const adminLink = document.getElementById("admin-link");
     if (adminLink && account.user.role === "administrator") adminLink.hidden = false;
@@ -140,7 +144,7 @@ function renderProducts() {
 
     const price = document.createElement("span");
     price.className = "product-card__price";
-    price.textContent = euro.format(Number(item.price));
+    price.textContent = formatMoney(Number(item.price));
 
     const station = document.createElement("span");
     station.className = "product-card__station";
@@ -206,7 +210,7 @@ function renderBasket() {
   );
 
   elements.basketQuantity.textContent = String(quantity);
-  elements.basketTotal.textContent = euro.format(total);
+  elements.basketTotal.textContent = formatMoney(total);
   elements.checkout.disabled = entries.length === 0 || state.submitting;
   elements.checkout.textContent = state.submitting ? "A registar venda…" : "Finalizar venda";
 
@@ -242,7 +246,7 @@ function renderBasket() {
 
     const price = document.createElement("div");
     price.className = "basket-line__price";
-    price.textContent = euro.format(Number(entry.item.price)) + " / unidade";
+    price.textContent = formatMoney(Number(entry.item.price)) + " / unidade";
     details.append(name, price);
 
     const controls = document.createElement("div");
@@ -277,7 +281,7 @@ function renderBasket() {
 
     const subtotal = document.createElement("div");
     subtotal.className = "basket-line__subtotal";
-    subtotal.textContent = euro.format(Number(entry.item.price) * entry.quantity);
+    subtotal.textContent = formatMoney(Number(entry.item.price) * entry.quantity);
 
     line.append(details, controls, subtotal);
     return line;
@@ -357,6 +361,7 @@ function printStationTickets(printWindow, order) {
 
     return `
       <section class="ticket${index === all.length - 1 ? " ticket--last" : ""}">
+        ${state.ticketHeader ? `<div class="ticket-header">${escapeHtml(state.ticketHeader)}</div>` : ""}
         <h1>${escapeHtml(station)}</h1>
         <div class="details">
           <strong>Pedido #${escapeHtml(order.order_number)}</strong>
@@ -396,6 +401,7 @@ function printStationTickets(printWindow, order) {
     break-inside: avoid;
   }
   .ticket--last { page-break-after: auto !important; break-after: auto !important; }
+  .ticket-header { margin: 0 0 2mm; text-align: center; font-size: 11px; font-weight: 700; }
   h1 {
     margin: 0 0 2.5mm;
     padding: 0;
