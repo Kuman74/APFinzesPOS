@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check src/app.js && node --check src/middleware/session.js && node --check src/routes/auth.routes.js && node --check src/routes/catalog.routes.js && node --check src/routes/orders.routes.js && node --check scripts/migrate.js && node --check scripts/create-admin.js && node --check public/js/login.js && node --check public/js/app.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/middleware/session.js && node --check src/routes/auth.routes.js && node --check src/routes/catalog.routes.js && node --check src/routes/orders.routes.js && node --check src/routes/admin.routes.js && node --check scripts/migrate.js && node --check scripts/create-admin.js && node --check public/js/login.js && node --check public/js/app.js && node --check public/js/admin.js",
     "db:migrate": "node scripts/migrate.js",
     "admin:create": "node scripts/create-admin.js"
   },
