@@ -57,6 +57,8 @@ async function loadPage() {
     state.categories = catalogue.categories;
     state.items = catalogue.items;
     elements.operator.textContent = account.user.username;
+    const adminLink = document.getElementById("admin-link");
+    if (adminLink && account.user.role === "administrator") adminLink.hidden = false;
     renderCategories();
     renderProducts();
     renderBasket();
