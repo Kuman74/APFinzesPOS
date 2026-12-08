@@ -19,6 +19,7 @@ const elements = {
   feedback: document.getElementById("catalogue-feedback"),
   basketItems: document.getElementById("basket-items"),
   basketQuantity: document.getElementById("basket-quantity"),
+  basketSummaryQuantity: document.getElementById("basket-summary-quantity"),
   basketTotal: document.getElementById("basket-total"),
   checkout: document.getElementById("checkout-button"),
   logout: document.getElementById("logout-button")
@@ -27,6 +28,11 @@ const elements = {
 const numberFormat = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function formatMoney(value) {
   return numberFormat.format(Number(value)) + " " + state.currencySymbol;
+}
+
+function setFeedback(message, tone = "") {
+  elements.feedback.textContent = message;
+  elements.feedback.dataset.tone = tone;
 }
 
 async function fetchJson(url, options = {}) {
@@ -73,7 +79,7 @@ async function loadPage() {
     renderBasket();
   } catch (error) {
     elements.products.innerHTML = "";
-    elements.feedback.textContent = error.message;
+    setFeedback(error.message, "error");
     elements.count.textContent = "Catálogo indisponível";
   }
 }
@@ -178,12 +184,12 @@ function addItem(itemId) {
   const current = state.basket.get(itemId);
   const nextQuantity = (current?.quantity || 0) + 1;
   if (item.stock !== null && nextQuantity > Number(item.stock)) {
-    elements.feedback.textContent = "Stock insuficiente para " + item.name + ".";
+    setFeedback("Stock insuficiente para " + item.name + ".", "error");
     return;
   }
 
   state.basket.set(itemId, { item, quantity: nextQuantity });
-  elements.feedback.textContent = "";
+  setFeedback("");
   renderBasket();
 }
 
@@ -196,13 +202,19 @@ function changeQuantity(itemId, difference) {
     state.basket.delete(itemId);
   } else {
     if (entry.item.stock !== null && nextQuantity > Number(entry.item.stock)) {
-      elements.feedback.textContent = "Stock insuficiente para " + entry.item.name + ".";
+      setFeedback("Stock insuficiente para " + entry.item.name + ".", "error");
       return;
     }
     state.basket.set(itemId, { ...entry, quantity: nextQuantity });
   }
 
-  elements.feedback.textContent = "";
+  setFeedback("");
+  renderBasket();
+}
+
+function removeItem(itemId) {
+  state.basket.delete(itemId);
+  setFeedback("");
   renderBasket();
 }
 
@@ -215,6 +227,9 @@ function renderBasket() {
   );
 
   elements.basketQuantity.textContent = String(quantity);
+  elements.basketSummaryQuantity.textContent = quantity === 1
+    ? "1 artigo"
+    : quantity + " artigos";
   elements.basketTotal.textContent = formatMoney(total);
   elements.checkout.disabled = entries.length === 0 || state.submitting;
   elements.checkout.textContent = state.submitting ? "A registar venda…" : "Finalizar venda";
@@ -284,11 +299,24 @@ function renderBasket() {
 
     controls.append(decrease, value, increase);
 
+    const summary = document.createElement("div");
+    summary.className = "basket-line__summary";
+
     const subtotal = document.createElement("div");
     subtotal.className = "basket-line__subtotal";
     subtotal.textContent = formatMoney(Number(entry.item.price) * entry.quantity);
 
-    line.append(details, controls, subtotal);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "basket-line__remove";
+    remove.dataset.itemId = itemId;
+    remove.dataset.remove = "true";
+    remove.disabled = state.checkoutKey !== null;
+    remove.setAttribute("aria-label", "Remover " + entry.item.name + " do pedido");
+    remove.textContent = "Remover";
+
+    summary.append(subtotal, remove);
+    line.append(details, controls, summary);
     return line;
   });
 
@@ -309,9 +337,16 @@ elements.products.addEventListener("click", (event) => {
 });
 
 elements.basketItems.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-item-id][data-change]");
-  if (!button) return;
-  changeQuantity(button.dataset.itemId, Number(button.dataset.change));
+  const removeButton = event.target.closest("button[data-item-id][data-remove]");
+  if (removeButton) {
+    removeItem(removeButton.dataset.itemId);
+    return;
+  }
+
+  const quantityButton = event.target.closest("button[data-item-id][data-change]");
+  if (quantityButton) {
+    changeQuantity(quantityButton.dataset.itemId, Number(quantityButton.dataset.change));
+  }
 });
 
 elements.logout.addEventListener("click", async () => {
@@ -328,7 +363,7 @@ elements.logout.addEventListener("click", async () => {
     });
     window.location.assign("/login");
   } catch (error) {
-    elements.feedback.textContent = error.message;
+    setFeedback(error.message, "error");
     elements.logout.disabled = false;
   }
 });
@@ -468,7 +503,7 @@ async function checkout() {
 
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
-    elements.feedback.textContent = "Permita pop-ups para imprimir os talões.";
+    setFeedback("Permita pop-ups para imprimir os talões.", "error");
     return;
   }
   printWindow.document.write("<p>A preparar talões…</p>");
@@ -477,7 +512,7 @@ async function checkout() {
   if (!state.checkoutKey) state.checkoutKey = crypto.randomUUID();
   renderProducts();
   renderBasket();
-  elements.feedback.textContent = "";
+  setFeedback("");
 
   try {
     const csrf = await fetchJson("/api/auth/csrf");
@@ -500,17 +535,17 @@ async function checkout() {
     state.checkoutKey = null;
     const order = result.order;
     printStationTickets(printWindow, order);
-    elements.feedback.textContent =
-      "Venda #" + order.order_number + " registada com sucesso.";
+    setFeedback("Venda #" + order.order_number + " registada com sucesso.", "success");
     await loadPage();
-    elements.feedback.textContent =
-      "Venda #" + order.order_number + " registada com sucesso.";
+    setFeedback("Venda #" + order.order_number + " registada com sucesso.", "success");
   } catch (error) {
     printWindow.close();
     if (error.status && error.status < 500) state.checkoutKey = null;
     renderProducts();
-    elements.feedback.textContent = error.message +
-      " O pedido mantém-se no cesto; pode tentar novamente.";
+    setFeedback(
+      error.message + " O pedido mantém-se no cesto; pode tentar novamente.",
+      "error"
+    );
   } finally {
     state.submitting = false;
     renderBasket();
@@ -520,3 +555,4 @@ async function checkout() {
 elements.checkout.addEventListener("click", checkout);
 
 loadPage();
+
