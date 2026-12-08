@@ -118,10 +118,17 @@ router.post("/", requireAuth, requireCsrf, async (req, res, next) => {
       throw new Error("Invalid next_order_number setting");
     }
 
+    // Lock the active event while creating the order so an event cannot be closed
+    // halfway through checkout. No active event means an ordinary, unassigned sale.
+    const activeEvent = await client.query(
+      "SELECT id FROM events WHERE status='active' FOR SHARE"
+    );
+    const eventId = activeEvent.rowCount ? activeEvent.rows[0].id : null;
+
     const orderResult = await client.query(
-      "INSERT INTO orders (order_number, total, idempotency_key, created_by) " +
-      "VALUES ($1, $2, $3, $4) RETURNING id, order_number, total, created_at",
-      [orderNumber, (totalCents / 100).toFixed(2), idempotencyKey, req.user.id]
+      "INSERT INTO orders (order_number, total, idempotency_key, created_by, event_id) " +
+      "VALUES ($1, $2, $3, $4, $5) RETURNING id, order_number, total, created_at, event_id",
+      [orderNumber, (totalCents / 100).toFixed(2), idempotencyKey, req.user.id, eventId]
     );
     const order = orderResult.rows[0];
 
