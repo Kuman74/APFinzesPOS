@@ -4,6 +4,9 @@ This checklist tracks the remaining implementation and verification work. Items 
 
 ## Remaining implementation and deployment verification
 
+- [ ] Verify event lifecycle on Alwaysdata: create one-day and multi-day events, activate/close events, ensure only one event can be active, and confirm sales are assigned to the correct event.
+- [ ] Verify event metrics: completed revenue, order count, item quantities, cancelled orders excluded, and sales without an active event.
+- [ ] Verify event history and event associations survive backup/restore, including compatibility with version 1 backups.
 - [ ] Verify the complete POS checkout flow on Alwaysdata: order creation, sequential order number, stock deduction, duplicate-submit protection and station ticket contents.
 - [ ] Verify administrator workflows on Alwaysdata: category/product editing, stock changes, order cancellation and stock restoration, sales summaries and CSV export.
 - [ ] Verify user management: create operator/admin accounts, reject duplicate usernames and weak passwords, change roles, reset passwords, deactivate/reactivate accounts, revoke existing sessions and protect the last active administrator.
