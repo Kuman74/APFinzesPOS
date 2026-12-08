@@ -1,0 +1,269 @@
+"use strict";
+
+const contentEl = document.getElementById("admin-content");
+const feedbackEl = document.getElementById("admin-feedback");
+let activeTab = "menu";
+let menuData = null;
+let salesData = null;
+let settingsData = null;
+
+async function api(url, options = {}) {
+  const headers = { Accept: "application/json", ...(options.headers || {}) };
+  const response = await fetch(url, { credentials: "same-origin", ...options, headers });
+  if (response.status === 401) { window.location.assign("/login"); throw new Error("Sessão expirada."); }
+  if (response.status === 403) throw new Error("Não tem permissões para esta operação.");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Não foi possível concluir a operação.");
+  }
+  return response.status === 204 ? null : response.json();
+}
+async function mutate(url, method, body) {
+  const csrf = await api("/api/auth/csrf");
+  return api(url, {
+    method,
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.csrfToken },
+    body: JSON.stringify(body || {})
+  });
+}
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+}
+function money(value) {
+  return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(Number(value || 0));
+}
+function message(text, isError = false) {
+  feedbackEl.textContent = text;
+  feedbackEl.style.color = isError ? "#b3261e" : "";
+}
+async function loadTab(tab = activeTab) {
+  activeTab = tab;
+  document.querySelectorAll("[data-tab]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
+  });
+  contentEl.innerHTML = '<p class="loading">A carregar…</p>';
+  try {
+    if (tab === "menu") {
+      menuData = await api("/api/admin/menu");
+      renderMenu();
+    } else if (tab === "sales") {
+      salesData = await api("/api/admin/sales");
+      renderSales();
+    } else {
+      settingsData = await api("/api/admin/settings");
+      renderSettings();
+    }
+    message("");
+  } catch (error) {
+    contentEl.textContent = error.message;
+    message(error.message, true);
+  }
+}
+function renderMenu() {
+  const categories = menuData.categories.filter((c) => c.active);
+  let html = '<div class="admin-toolbar"><p class="muted">Edite os dados e guarde cada categoria ou artigo. Stock vazio significa ilimitado.</p><button class="button button--primary" data-action="add-category">+ Categoria</button></div>';
+  for (const category of categories) {
+    const items = menuData.items.filter((item) => item.category_id === category.id && item.active);
+    html += `<article class="admin-card">
+      <div class="admin-category-head">
+        <label>Categoria<input data-field="category-name" data-id="${category.id}" value="${esc(category.name)}"></label>
+        <label>Cor<select data-field="category-colour" data-id="${category.id}">
+          <option value="food" ${category.colour_class === "food" ? "selected" : ""}>Amarelo</option>
+          <option value="hot" ${category.colour_class === "hot" ? "selected" : ""}>Vermelho</option>
+          <option value="cold" ${category.colour_class === "cold" ? "selected" : ""}>Azul</option>
+        </select></label>
+        <div class="admin-actions">
+          <button class="button button--primary" data-action="save-category" data-id="${category.id}">Guardar</button>
+          <button class="button" data-action="move-category" data-id="${category.id}" data-direction="-1">↑</button>
+          <button class="button" data-action="move-category" data-id="${category.id}" data-direction="1">↓</button>
+          <button class="button button--danger" data-action="delete-category" data-id="${category.id}">Apagar</button>
+        </div>
+      </div>
+      <div class="admin-items">
+      ${items.map((item) => `<div class="admin-item" data-item-row="${item.id}">
+        <label>Nome<input data-field="item-name" data-id="${item.id}" value="${esc(item.name)}"></label>
+        <label>Preço (€)<input type="number" min="0" step="0.05" data-field="item-price" data-id="${item.id}" value="${Number(item.price).toFixed(2)}"></label>
+        <label>Stock<input type="number" min="0" step="1" placeholder="∞" data-field="item-stock" data-id="${item.id}" value="${item.stock === null ? "" : item.stock}"></label>
+        <label>Posto<input data-field="item-station" data-id="${item.id}" value="${esc(item.station_name)}" list="station-options"></label>
+        <div class="admin-actions">
+          <button class="button button--primary" data-action="save-item" data-id="${item.id}">Guardar</button>
+          <button class="button button--danger" data-action="delete-item" data-id="${item.id}">Apagar</button>
+        </div>
+      </div>`).join("")}
+      </div>
+      <button class="button" data-action="add-item" data-category-id="${category.id}">+ Artigo</button>
+    </article>`;
+  }
+  html += `<datalist id="station-options">${menuData.stations.filter((s) => s.active).map((s) => `<option value="${esc(s.name)}">`).join("")}</datalist>`;
+  contentEl.innerHTML = html;
+}
+function renderTable(title, rows) {
+  return `<section class="admin-card"><h2>${title}</h2><div class="admin-table-wrap"><table class="admin-table">
+    <thead><tr><th>Nome</th><th class="numeric">Unidades</th><th class="numeric">Total</th></tr></thead>
+    <tbody>${rows.length ? rows.map((row) => `<tr><td>${esc(row.name)}</td><td class="numeric">${Number(row.quantity)}</td><td class="numeric">${money(row.revenue)}</td></tr>`).join("") : '<tr><td colspan="3">Sem vendas.</td></tr>'}</tbody>
+  </table></div></section>`;
+}
+function renderSales() {
+  const s = salesData.stats;
+  const stats = [
+    ["Vendas totais", money(s.total_sales)],
+    ["Vendas hoje", money(s.today_sales)],
+    ["Pedidos", Number(s.order_count)],
+    ["Pedidos hoje", Number(s.today_orders)],
+    ["Artigos vendidos", Number(s.items_sold)],
+    ["Média por pedido", money(s.average_order)]
+  ];
+  let html = '<div class="admin-stats">' + stats.map(([label, value]) => `<div class="admin-stat"><span>${label}</span><strong>${value}</strong></div>`).join("") + '</div>';
+  html += renderTable("Vendas por artigo", salesData.byItem);
+  html += renderTable("Vendas por categoria", salesData.byCategory);
+  html += renderTable("Vendas por posto", salesData.byStation);
+  html += `<section class="admin-card"><h2>Stock restante</h2><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Artigo</th><th class="numeric">Stock</th></tr></thead><tbody>${salesData.stock.map((item) => `<tr><td>${esc(item.name)}</td><td class="numeric">${Number(item.stock)}</td></tr>`).join("") || '<tr><td colspan="2">Não existem artigos com stock limitado.</td></tr>'}</tbody></table></div></section>`;
+  html += `<section class="admin-card"><div class="admin-toolbar"><h2>Últimos pedidos</h2><button class="button" data-action="export-csv">Exportar CSV</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Pedido</th><th>Data</th><th>Artigos</th><th>Estado</th><th class="numeric">Total</th><th></th></tr></thead><tbody>
+  ${salesData.recent.map((order) => `<tr><td>#${esc(order.order_number)}</td><td>${esc(new Date(order.created_at).toLocaleString("pt-PT"))}</td><td>${order.items.map((item) => esc(item.quantity) + " × " + esc(item.name)).join(", ")}</td><td>${order.status === "completed" ? "Concluído" : "Anulado"}</td><td class="numeric">${money(order.total)}</td><td>${order.status === "completed" ? `<button class="button button--danger" data-action="cancel-order" data-id="${order.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6">Ainda não existem pedidos.</td></tr>'}
+  </tbody></table></div><p class="muted">A anulação repõe o stock dos artigos que ainda existem e têm stock limitado.</p></section>`;
+  contentEl.innerHTML = html;
+}
+function renderSettings() {
+  const s = settingsData.settings;
+  contentEl.innerHTML = `<section class="admin-card settings-card">
+    <h2>Definições gerais</h2>
+    <label>Moeda<input id="setting-currency" maxlength="5" value="${esc(s.currency ?? "€")}"></label>
+    <label>Texto no topo das senhas<input id="setting-header" maxlength="160" value="${esc(s.ticket_header ?? "")}"></label>
+    <label>Próximo número de pedido<input id="setting-next" type="number" min="1" step="1" value="${esc(s.next_order_number ?? 1)}"></label>
+    <button class="button button--primary" data-action="save-settings">Guardar definições</button>
+  </section>
+  <section class="admin-card"><h2>Backup</h2><p class="muted">Guardar uma cópia da configuração, menu, stock e histórico de vendas.</p><div class="admin-actions"><button class="button button--primary" data-action="download-backup">Guardar backup</button><label class="button file-button">Restaurar backup<input id="backup-file" type="file" accept=".json,application/json" hidden></label></div></section>
+  <section class="admin-card"><h2>Menu original</h2><p class="muted">Repõe as categorias e artigos iniciais. Mantém o histórico de vendas.</p><button class="button button--danger" data-action="reset-menu">Repor menu original</button></section>`;
+}
+function csvEscape(value) { return '"' + String(value ?? "").replace(/"/g, '""') + '"'; }
+function exportCsv() {
+  const rows = [["Pedido","Data","Item","Categoria","Posto","Qtd","Preço","Subtotal"]];
+  for (const order of salesData.recent) {
+    for (const item of order.items) rows.push([order.order_number, order.created_at, item.name, "", "", item.quantity, "", ""]);
+  }
+  // Download all sale lines, including older orders, via the dedicated export endpoint.
+  window.location.assign("/api/admin/sales/export");
+}
+async function saveCategory(id) {
+  const name = document.querySelector(`[data-field="category-name"][data-id="${id}"]`).value;
+  const colourClass = document.querySelector(`[data-field="category-colour"][data-id="${id}"]`).value;
+  await mutate("/api/admin/categories/" + id, "PUT", { name, colourClass });
+  message("Categoria guardada.");
+  await loadTab("menu");
+}
+async function saveItem(id) {
+  const get = (field) => document.querySelector(`[data-field="${field}"][data-id="${id}"]`).value;
+  const old = menuData.items.find((item) => String(item.id) === String(id));
+  await mutate("/api/admin/items/" + id, "PUT", {
+    categoryId: old.category_id, name: get("item-name"), price: Number(get("item-price")),
+    stock: get("item-stock").trim() === "" ? null : Number(get("item-stock")),
+    stationName: get("item-station"), sortOrder: old.sort_order, active: true
+  });
+  message("Artigo guardado.");
+  await loadTab("menu");
+}
+async function handleAction(button) {
+  const action = button.dataset.action;
+  const id = button.dataset.id;
+  if (action === "save-category") return saveCategory(id);
+  if (action === "save-item") return saveItem(id);
+  if (action === "add-category") {
+    const name = prompt("Nome da nova categoria:");
+    if (name === null) return;
+    await mutate("/api/admin/categories", "POST", { name, colourClass: "food" });
+    return loadTab("menu");
+  }
+  if (action === "add-item") {
+    const name = prompt("Nome do novo artigo:");
+    if (name === null) return;
+    const stationName = prompt("Posto de preparação:", "Geral");
+    if (stationName === null) return;
+    await mutate("/api/admin/items", "POST", { categoryId: button.dataset.categoryId, name, price: 1, stock: null, stationName });
+    return loadTab("menu");
+  }
+  if (action === "delete-category") {
+    if (!confirm("Apagar esta categoria e desativar os seus artigos?")) return;
+    await mutate("/api/admin/categories/" + id, "DELETE");
+    return loadTab("menu");
+  }
+  if (action === "delete-item") {
+    if (!confirm("Apagar este artigo? O histórico de vendas será mantido.")) return;
+    await mutate("/api/admin/items/" + id, "DELETE");
+    return loadTab("menu");
+  }
+  if (action === "move-category") {
+    const active = menuData.categories.filter((c) => c.active);
+    const index = active.findIndex((c) => String(c.id) === id);
+    const target = index + Number(button.dataset.direction);
+    if (target < 0 || target >= active.length) return;
+    [active[index], active[target]] = [active[target], active[index]];
+    await mutate("/api/admin/categories/order", "PUT", { ids: active.map((c) => c.id) });
+    return loadTab("menu");
+  }
+  if (action === "cancel-order") {
+    if (!confirm("Anular este pedido e repor o stock?")) return;
+    await mutate("/api/admin/sales/" + id + "/cancel", "POST");
+    message("Pedido anulado e stock atualizado.");
+    return loadTab("sales");
+  }
+  if (action === "save-settings") {
+    await mutate("/api/admin/settings", "PUT", {
+      currency: document.getElementById("setting-currency").value,
+      ticketHeader: document.getElementById("setting-header").value,
+      nextOrderNumber: Number(document.getElementById("setting-next").value)
+    });
+    message("Definições guardadas.");
+    return loadTab("settings");
+  }
+  if (action === "export-csv") return exportCsv();
+  if (action === "download-backup") {
+    const data = await api("/api/admin/backup");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "apfinzespos-backup.json"; link.click();
+    URL.revokeObjectURL(url);
+    message("Backup preparado.");
+  }
+  if (action === "reset-menu") {
+    if (!confirm("Repor o menu original? O histórico de vendas será mantido.")) return;
+    await mutate("/api/admin/reset-menu", "POST");
+    return loadTab("menu");
+  }
+}
+contentEl.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  button.disabled = true;
+  try { await handleAction(button); }
+  catch (error) { message(error.message, true); button.disabled = false; }
+});
+contentEl.addEventListener("change", async (event) => {
+  if (event.target.id !== "backup-file" || !event.target.files.length) return;
+  const file = event.target.files[0];
+  try {
+    const data = JSON.parse(await file.text());
+    if (!confirm("Restaurar este backup irá substituir o menu, stock, definições e histórico de vendas atuais. Continuar?")) return;
+    await mutate("/api/admin/backup/restore", "POST", data);
+    message("Backup restaurado.");
+    await loadTab("menu");
+  } catch (error) { message(error.message || "Ficheiro de backup inválido.", true); }
+});
+document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => loadTab(button.dataset.tab)));
+document.getElementById("logout-button").addEventListener("click", async () => {
+  try {
+    const csrf = await api("/api/auth/csrf");
+    await api("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.csrfToken }, body: "{}" });
+    window.location.assign("/login");
+  } catch (error) { message(error.message, true); }
+});
+(async function init() {
+  try {
+    const account = await api("/api/auth/me");
+    if (account.user.role !== "administrator") { window.location.assign("/"); return; }
+    document.getElementById("admin-user").textContent = account.user.username;
+    await loadTab("menu");
+  } catch (error) { message(error.message, true); }
+})();
