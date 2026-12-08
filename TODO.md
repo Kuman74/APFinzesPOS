@@ -6,6 +6,7 @@ This checklist tracks the remaining implementation and verification work. Items 
 
 - [ ] Verify the complete POS checkout flow on Alwaysdata: order creation, sequential order number, stock deduction, duplicate-submit protection and station ticket contents.
 - [ ] Verify administrator workflows on Alwaysdata: category/product editing, stock changes, order cancellation and stock restoration, sales summaries and CSV export.
+- [ ] Verify user management: create operator/admin accounts, reject duplicate usernames and weak passwords, change roles, reset passwords, deactivate/reactivate accounts, revoke existing sessions and protect the last active administrator.
 - [ ] Review role permissions and error handling using both operator and administrator accounts.
 - [ ] Review responsive layout and usability on desktop, tablet and touch-sized screens.
 - [ ] Review deployment configuration, security settings, logs and documentation.
