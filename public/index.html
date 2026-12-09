@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172b35">
-  <title>APFinzesPOS | Ponto de venda</title>
+  <title>{{APP_NAME}} | Ponto de venda</title>
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/app.js" defer></script>
 </head>
 <body class="pos-page">
   <header class="topbar">
     <div class="brand">
-      <span class="brand__mark" aria-hidden="true">AP</span>
+      <span class="brand__mark" aria-hidden="true">{{APP_BADGE}}</span>
       <div>
-        <p class="brand__name">APFinzesPOS</p>
+        <p class="brand__name">{{APP_NAME}}</p>
         <p class="brand__subtitle">Ponto de venda</p>
       </div>
     </div>
     <div class="topbar__actions">
       <span class="operator" id="operator-name">A carregar utilizador…</span>
       <a class="button button--quiet" id="admin-link" href="/admin" hidden>Gestão</a>
+      <button class="button button--quiet" id="reprint-button" type="button" disabled>Vendas recentes</button>
       <button class="button button--quiet" id="logout-button" type="button">Terminar sessão</button>
     </div>
   </header>
@@ -73,6 +74,15 @@
     </aside>
     <p class="feedback feedback--toast" id="catalogue-feedback" role="status"></p>
   </main>
+  <dialog class="reprint-dialog" id="reprint-dialog" aria-labelledby="reprint-title">
+    <h2 id="reprint-title">Vendas recentes</h2>
+    <p>Reimprima ou anule uma das suas últimas cinco vendas neste navegador.</p>
+    <ul class="reprint-orders" id="reprint-orders"></ul>
+    <p id="reprint-status" role="status"></p>
+    <form method="dialog">
+      <button class="button button--primary" autofocus>Fechar</button>
+    </form>
+  </dialog>
 </body>
 </html>
 
