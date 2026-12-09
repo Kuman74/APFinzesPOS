@@ -3,21 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1d2a2e">
+  <meta name="theme-color" content="#172b35">
   <title>Iniciar sessão | APFinzesPOS</title>
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
-  <main class="status">
-    <p class="eyebrow">APFinzesPOS</p>
-    <h1>Iniciar sessão</h1>
-    <form id="login-form">
-      <label for="username">Utilizador</label>
-      <input id="username" name="username" autocomplete="username" required maxlength="80">
-      <label for="password">Palavra-passe</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit">Entrar</button>
-      <p id="login-error" class="status__check" role="alert" aria-live="polite"></p>
+<body class="login-page">
+  <main class="login-card" aria-labelledby="login-title">
+    <div class="login-brand">
+      <span class="brand__mark" aria-hidden="true">AP</span>
+      <p class="brand__name">APFinzesPOS</p>
+    </div>
+    <h1 id="login-title">Bem-vindo ao ponto de venda</h1>
+    <p class="login-intro">Inicie sessão para aceder à caixa.</p>
+
+    <form class="login-form" id="login-form" method="post" action="/api/auth/login">
+      <div class="login-field">
+        <label for="username">Nome de utilizador</label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none"
+          spellcheck="false" required maxlength="80">
+      </div>
+      <div class="login-field">
+        <label for="password">Palavra-passe</label>
+        <div class="login-password">
+          <input id="password" name="password" type="password" autocomplete="current-password"
+            required maxlength="256">
+          <button class="login-toggle" id="login-toggle" type="button" aria-controls="password" hidden>Mostrar<span class="login-sr-only"> palavra-passe</span></button>
+        </div>
+      </div>
+      <button class="button button--primary button--wide login-submit" id="login-submit" type="submit">Entrar</button>
+      <p class="login-sr-only" id="login-status" role="status"></p>
+      <p class="login-error" id="login-error" role="alert"></p>
     </form>
   </main>
   <script src="/js/login.js" defer></script>

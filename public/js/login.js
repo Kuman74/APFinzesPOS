@@ -1,22 +1,43 @@
 "use strict";
 
 const form = document.getElementById("login-form");
+const password = document.getElementById("password");
+const toggle = document.getElementById("login-toggle");
+const submit = document.getElementById("login-submit");
+const statusBox = document.getElementById("login-status");
 const errorBox = document.getElementById("login-error");
 
-async function getCsrfToken() {
-  const response = await fetch("/api/auth/csrf", { credentials: "same-origin" });
-  if (!response.ok) throw new Error("Não foi possível iniciar a sessão.");
-  const data = await response.json();
-  return data.csrfToken;
+toggle.hidden = false;
+toggle.addEventListener("click", () => {
+  const showing = password.type === "password";
+  password.type = showing ? "text" : "password";
+  toggle.firstChild.nodeValue = showing ? "Ocultar" : "Mostrar";
+});
+
+function loginError(response, fallback) {
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get("Retry-After"));
+    return Number.isFinite(seconds) && seconds > 0
+      ? "Demasiadas tentativas. Tente novamente dentro de " + seconds + " s."
+      : "Demasiadas tentativas. Tente novamente mais tarde.";
+  }
+  return fallback;
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (submit.getAttribute("aria-disabled") === "true") return;
+
   errorBox.textContent = "";
-  const button = form.querySelector("button");
-  button.disabled = true;
+  submit.setAttribute("aria-disabled", "true");
+  statusBox.textContent = "A iniciar sessão…";
   try {
-    const csrfToken = await getCsrfToken();
+    const csrf = await fetch("/api/auth/csrf", { credentials: "same-origin" });
+    if (!csrf.ok) {
+      errorBox.textContent = loginError(csrf, "Não foi possível iniciar sessão. Tente novamente.");
+      return;
+    }
+    const { csrfToken } = await csrf.json();
     const response = await fetch("/api/auth/login", {
       method: "POST",
       credentials: "same-origin",
@@ -26,15 +47,21 @@ form.addEventListener("submit", async (event) => {
       },
       body: JSON.stringify({
         username: form.elements.username.value,
-        password: form.elements.password.value
+        password: password.value
       })
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Não foi possível iniciar a sessão.");
+    if (!response.ok) {
+      const message = [400, 401].includes(response.status)
+        ? "Verifique o nome de utilizador e a palavra-passe e tente novamente."
+        : "Não foi possível iniciar sessão. Tente novamente.";
+      errorBox.textContent = loginError(response, message);
+      return;
+    }
     window.location.assign("/");
-  } catch (error) {
-    errorBox.textContent = error.message;
+  } catch {
+    errorBox.textContent = "Não foi possível contactar o ponto de venda. Tente novamente.";
   } finally {
-    button.disabled = false;
+    submit.removeAttribute("aria-disabled");
+    statusBox.textContent = "";
   }
 });

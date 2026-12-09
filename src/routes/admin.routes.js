@@ -1,5 +1,6 @@
 const express = require("express");
 const { pool } = require("../config/database");
+const { cancelSale } = require("../services/cancel-sale");
 const { requireAuth, requireRole, requireCsrf } = require("../middleware/session");
 
 const router = express.Router();
@@ -385,31 +386,7 @@ router.get("/sales", ...admin, async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post("/sales/:id/cancel", ...write, async (req, res, next) => {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const order = await client.query("SELECT id,status FROM orders WHERE id=$1 FOR UPDATE", [req.params.id]);
-    if (!order.rowCount) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Pedido não encontrado." });
-    }
-    if (order.rows[0].status === "cancelled") {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ error: "Este pedido já foi anulado." });
-    }
-    const lines = await client.query("SELECT item_id,quantity FROM order_items WHERE order_id=$1 AND item_id IS NOT NULL", [req.params.id]);
-    for (const line of lines.rows) {
-      await client.query("UPDATE items SET stock=stock+$1,updated_at=NOW() WHERE id=$2 AND stock IS NOT NULL", [line.quantity,line.item_id]);
-    }
-    await client.query("UPDATE orders SET status='cancelled',cancelled_by=$1,cancelled_at=NOW() WHERE id=$2", [req.user.id,req.params.id]);
-    await client.query("COMMIT");
-    res.json({ ok: true });
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    next(error);
-  } finally { client.release(); }
-});
+router.post("/sales/:id/cancel", ...write, cancelSale({ ownOnly: false }));
 
 // Settings
 router.get("/settings", ...admin, async (_req, res, next) => {

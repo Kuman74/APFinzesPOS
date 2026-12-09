@@ -1,5 +1,6 @@
 const express = require("express");
 const { pool } = require("../config/database");
+const { cancelSale } = require("../services/cancel-sale");
 const { requireAuth, requireCsrf } = require("../middleware/session");
 
 const router = express.Router();
@@ -204,5 +205,7 @@ router.post("/", requireAuth, requireCsrf, async (req, res, next) => {
     client.release();
   }
 });
+
+router.post("/:id/cancel", requireAuth, requireCsrf, cancelSale({ ownOnly: true }));
 
 module.exports = router;
