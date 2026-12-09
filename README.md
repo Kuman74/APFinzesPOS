@@ -63,3 +63,9 @@ Do not commit .env or real credentials.
 Use the Node.js website runtime and managed PostgreSQL database. Set NODE_ENV=production, DATABASE_URL and SESSION_SECRET in the Alwaysdata environment settings. The server binds to Alwaysdata's IP and PORT variables. Configure the site to run npm start from the repository directory.
 
 After deployment, run npm run admin:create over SSH, then open /login. Do not expose the database credentials or SESSION_SECRET in GitHub.
+
+## Association branding
+
+Set `POS_APP_NAME` and `POS_APP_BADGE` in the website environment on Alwaysdata, or in your local `.env`, then restart the Node.js app. The name appears in the login, checkout and admin page titles and branding. The badge appears beside the name in checkout and admin. Use short initials for the badge.
+
+The defaults are `POS` and `PV`. For the original installation, set `POS_APP_NAME=APFinzesPOS` and `POS_APP_BADGE=AP`. The ticket header is configured separately under Gestão → Definições. Existing backup files keep their format identifier for restore compatibility.

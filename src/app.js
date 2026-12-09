@@ -1,6 +1,8 @@
 const express = require("express");
 const helmet = require("helmet");
 const path = require("node:path");
+const { readFileSync } = require("node:fs");
+const { renderBranding } = require("./config/branding");
 const { MINUTE, limitByIp } = require("./middleware/rate-limit");
 const authRoutes = require("./routes/auth.routes");
 const catalogRoutes = require("./routes/catalog.routes");
@@ -38,6 +40,9 @@ app.use(express.json({ limit: "10mb" }));
 app.use(sessionMiddleware);
 
 const publicDirectory = path.join(__dirname, "..", "public");
+const pages = Object.fromEntries(["login", "index", "admin"].map((page) => [
+  page, renderBranding(readFileSync(path.join(publicDirectory, page + ".html"), "utf8"))
+]));
 
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok", service: "apfinzespos" });
@@ -50,20 +55,20 @@ app.use("/api/admin", adminRoutes);
 
 app.get("/login", (req, res) => {
   if (req.user) return res.redirect("/");
-  res.sendFile(path.join(publicDirectory, "login.html"));
+  res.type("html").send(pages.login);
 });
 
 app.get("/", (req, res) => {
   if (!req.user) return res.redirect("/login");
-  res.sendFile(path.join(publicDirectory, "index.html"));
+  res.type("html").send(pages.index);
 });
 
 app.get("/admin", requireAuth, requireRole("administrator"), (_req, res) => {
-  res.sendFile(path.join(publicDirectory, "admin.html"));
+  res.type("html").send(pages.admin);
 });
 
 app.get("/index.html", requireAuth, (_req, res) => {
-  res.sendFile(path.join(publicDirectory, "index.html"));
+  res.type("html").send(pages.index);
 });
 
 app.use("/css", express.static(path.join(publicDirectory, "css"), {
