@@ -40,6 +40,33 @@ function formatMoney(value) {
   return numberFormat.format(Number(value)) + " " + state.currencySymbol;
 }
 
+const menuToggle = document.getElementById("pos-menu-toggle");
+const menuActions = document.getElementById("pos-menu-actions");
+const portraitMenu = window.matchMedia("(max-width: 850px) and (orientation: portrait)");
+
+function closeMenu(restoreFocus = false) {
+  menuToggle.setAttribute("aria-expanded", "false");
+  if (restoreFocus) menuToggle.focus();
+}
+
+menuToggle.addEventListener("click", () => {
+  const opening = menuToggle.getAttribute("aria-expanded") !== "true";
+  menuToggle.setAttribute("aria-expanded", String(opening));
+});
+
+document.addEventListener("click", (event) => {
+  if (!menuToggle.contains(event.target) && !menuActions.contains(event.target)) closeMenu();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && portraitMenu.matches &&
+      menuToggle.getAttribute("aria-expanded") === "true") {
+    closeMenu(true);
+  }
+});
+
+portraitMenu.addEventListener("change", () => closeMenu());
+
 function setBasketExpanded(expanded) {
   elements.basket.dataset.expanded = String(expanded);
   elements.basketToggle.setAttribute("aria-expanded", String(expanded));
@@ -566,6 +593,7 @@ async function cancelRecentSale(ticket, button) {
 elements.reprint.addEventListener("click", () => {
   if (state.operatorId == null || state.submitting) return;
   elements.reprintStatus.textContent = renderRecentSales() ? "" : "Ainda não há vendas guardadas.";
+  if (portraitMenu.matches) closeMenu(true);
   elements.reprintDialog.showModal();
 });
 

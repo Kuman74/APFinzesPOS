@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172b35">
   <title>{{APP_NAME}} | Ponto de venda</title>
-  <link rel="stylesheet" href="/css/app.css?v=portrait-basket">
-  <script src="/js/app.js?v=portrait-basket" defer></script>
+  <link rel="stylesheet" href="/css/app.css?v=portrait-menu">
+  <script src="/js/app.js?v=portrait-menu" defer></script>
 </head>
 <body class="pos-page">
   <header class="topbar">
@@ -17,7 +17,11 @@
         <p class="brand__subtitle">Ponto de venda</p>
       </div>
     </div>
-    <div class="topbar__actions">
+    <button class="button button--quiet pos-menu-toggle" id="pos-menu-toggle" type="button"
+      aria-label="Menu" aria-expanded="false" aria-controls="pos-menu-actions">
+      <span aria-hidden="true">☰</span>
+    </button>
+    <div class="topbar__actions" id="pos-menu-actions">
       <span class="operator" id="operator-name">A carregar utilizador…</span>
       <a class="button button--quiet" id="admin-link" href="/admin" hidden>Gestão</a>
       <button class="button button--quiet" id="reprint-button" type="button" disabled>Vendas recentes</button>
