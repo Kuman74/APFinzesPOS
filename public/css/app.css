@@ -369,3 +369,35 @@ h2 { font-size: 21px; }
 }
 .reprint-orders .button--danger { background: #fff4f2; color: #a52c22; border-color: #e3b9b4; }
 .reprint-orders time { color: var(--muted); font-size: 13px; }
+
+.pos-menu-toggle { display: none; }
+
+@media (max-width: 850px) and (orientation: portrait) {
+  .pos-page .topbar {
+    position: relative; z-index: 16;
+    min-height: 56px; padding: 6px 12px;
+    flex-wrap: nowrap; align-items: center; gap: 8px;
+  }
+  .pos-page .topbar .brand { min-width: 0; gap: 8px; }
+  .pos-page .topbar .brand__mark { width: 34px; height: 34px; flex-shrink: 0; }
+  .pos-page .topbar .brand__name { overflow-wrap: anywhere; }
+  .pos-page .topbar .brand__subtitle,
+  .pos-page .catalogue .eyebrow { display: none; }
+
+  .pos-menu-toggle {
+    display: grid; place-items: center; flex: 0 0 44px;
+    min-height: 44px; padding: 0; font-size: 22px; line-height: 1;
+  }
+  .pos-page .topbar__actions {
+    display: none; position: absolute; inset: 100% 12px auto auto;
+    width: min(230px, calc(100vw - 24px));
+    padding: 10px; border: 1px solid #52646b; border-radius: 12px;
+    background: var(--ink); box-shadow: 0 8px 24px #172b3533;
+  }
+  .pos-page .pos-menu-toggle[aria-expanded="true"] + .topbar__actions {
+    display: flex; flex-direction: column; align-items: stretch;
+  }
+  .pos-page .topbar__actions .operator { padding: 4px 9px; font-size: 13px; }
+  .pos-page .topbar__actions .button { font-size: 14px; justify-content: flex-start; }
+  .pos-page .topbar__actions .button[hidden] { display: none; }
+}
