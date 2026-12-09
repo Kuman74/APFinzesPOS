@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172b35">
   <title>{{APP_NAME}} | Ponto de venda</title>
-  <link rel="stylesheet" href="/css/app.css?v=recent-sales">
-  <script src="/js/app.js?v=recent-sales" defer></script>
+  <link rel="stylesheet" href="/css/app.css?v=portrait-basket">
+  <script src="/js/app.js?v=portrait-basket" defer></script>
 </head>
 <body class="pos-page">
   <header class="topbar">
@@ -27,7 +27,7 @@
 
   <div class="event-banner" id="active-event-banner" hidden></div>
 
-  <main class="workspace">
+  <main class="workspace" id="pos-workspace">
     <section class="catalogue" aria-labelledby="catalogue-title">
       <div class="section-heading">
         <div>
@@ -43,7 +43,7 @@
       </div>
     </section>
 
-    <aside class="basket" aria-labelledby="basket-title">
+    <aside class="basket" id="pos-basket" aria-labelledby="basket-title">
       <div class="basket__heading">
         <div>
           <p class="eyebrow">Pedido</p>
@@ -62,6 +62,7 @@
 
       <div class="basket__footer">
         <div class="total-row">
+          <button class="basket__toggle" id="basket-toggle" type="button" aria-expanded="false" aria-controls="basket-items">Ver pedido</button>
           <span id="basket-summary-quantity">0 artigos</span>
           <span class="total-row__label">Total</span>
           <strong id="basket-total">0,00 €</strong>

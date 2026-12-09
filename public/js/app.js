@@ -20,6 +20,9 @@ const elements = {
   products: document.getElementById("products"),
   count: document.getElementById("catalogue-count"),
   feedback: document.getElementById("catalogue-feedback"),
+  basket: document.getElementById("pos-basket"),
+  basketToggle: document.getElementById("basket-toggle"),
+  workspace: document.getElementById("pos-workspace"),
   basketItems: document.getElementById("basket-items"),
   basketQuantity: document.getElementById("basket-quantity"),
   basketSummaryQuantity: document.getElementById("basket-summary-quantity"),
@@ -36,6 +39,27 @@ const numberFormat = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, 
 function formatMoney(value) {
   return numberFormat.format(Number(value)) + " " + state.currencySymbol;
 }
+
+function setBasketExpanded(expanded) {
+  elements.basket.dataset.expanded = String(expanded);
+  elements.basketToggle.setAttribute("aria-expanded", String(expanded));
+  elements.basketToggle.textContent = expanded ? "Fechar pedido" : "Ver pedido";
+}
+
+elements.basketToggle.addEventListener("click", () => {
+  setBasketExpanded(elements.basket.dataset.expanded !== "true");
+});
+
+elements.basket.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || elements.basket.dataset.expanded !== "true" ||
+      !elements.basketToggle.getClientRects().length) return;
+  setBasketExpanded(false);
+  elements.basketToggle.focus();
+});
+
+new ResizeObserver(() => {
+  elements.workspace.style.setProperty("--basket-height", elements.basket.offsetHeight + "px");
+}).observe(elements.basket);
 
 function setFeedback(message, tone = "") {
   elements.feedback.textContent = message;
@@ -705,6 +729,7 @@ async function checkout() {
     });
 
     state.basket.clear();
+    setBasketExpanded(false);
     state.checkoutKey = null;
     order = result.order;
   } catch (error) {
