@@ -401,3 +401,11 @@ h2 { font-size: 21px; }
   .pos-page .topbar__actions .button { font-size: 14px; justify-content: flex-start; }
   .pos-page .topbar__actions .button[hidden] { display: none; }
 }
+
+.sales-filters__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.sales-filters .button { min-height: 44px; }
