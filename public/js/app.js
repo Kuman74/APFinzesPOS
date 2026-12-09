@@ -7,6 +7,9 @@ const state = {
   basket: new Map(),
   checkoutKey: null,
   submitting: false,
+  printing: false,
+  cancelling: false,
+  operatorId: null,
   currencySymbol: "€",
   ticketHeader: ""
 };
@@ -22,7 +25,11 @@ const elements = {
   basketSummaryQuantity: document.getElementById("basket-summary-quantity"),
   basketTotal: document.getElementById("basket-total"),
   checkout: document.getElementById("checkout-button"),
-  logout: document.getElementById("logout-button")
+  logout: document.getElementById("logout-button"),
+  reprint: document.getElementById("reprint-button"),
+  reprintDialog: document.getElementById("reprint-dialog"),
+  reprintOrders: document.getElementById("reprint-orders"),
+  reprintStatus: document.getElementById("reprint-status")
 };
 
 const numberFormat = new Intl.NumberFormat("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -71,6 +78,7 @@ async function loadPage() {
       eventBanner.textContent = "Evento ativo: " + catalogue.activeEvent.name;
       eventBanner.hidden = false;
     }
+    state.operatorId = account.user.id;
     elements.operator.textContent = account.user.username;
     const adminLink = document.getElementById("admin-link");
     if (adminLink && account.user.role === "administrator") adminLink.hidden = false;
@@ -231,7 +239,8 @@ function renderBasket() {
     ? "1 artigo"
     : quantity + " artigos";
   elements.basketTotal.textContent = formatMoney(total);
-  elements.checkout.disabled = entries.length === 0 || state.submitting;
+  elements.checkout.disabled = entries.length === 0 || state.submitting || state.cancelling;
+  elements.reprint.disabled = state.operatorId == null || state.submitting;
   elements.checkout.textContent = state.submitting ? "A registar venda…" : "Finalizar venda";
 
   if (!entries.length) {
@@ -375,6 +384,176 @@ function escapeHtml(value) {
   })[character]);
 }
 
+const recentTicketLimit = 5;
+const temporaryTickets = new Map();
+const reprintDateFormat = new Intl.DateTimeFormat("pt-PT", {
+  dateStyle: "short", timeStyle: "short"
+});
+
+function newestTickets(tickets) {
+  const unique = new Map();
+  for (const ticket of tickets) {
+    if (ticket?.id != null && Array.isArray(ticket.items) && ticket.items.length &&
+        Number.isFinite(Date.parse(ticket.created_at)) && !unique.has(String(ticket.id))) {
+      unique.set(String(ticket.id), ticket);
+    }
+  }
+  return [...unique.values()]
+    .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at))
+    .slice(0, recentTicketLimit);
+}
+
+function getRecentTickets(key) {
+  const temporary = temporaryTickets.get(key) || [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "[]");
+    return newestTickets([...temporary, ...(Array.isArray(saved) ? saved : [])]);
+  } catch {
+    return temporary;
+  }
+}
+
+async function saveRecentTicket(key, ticket) {
+  function save() {
+    const recent = getRecentTickets(key);
+    const previous = recent.find((entry) => String(entry.id) === String(ticket.id));
+    const updated = previous?.cancelled ? { ...ticket, cancelled: true } : ticket;
+    const tickets = newestTickets([updated, ...recent]);
+    try {
+      localStorage.setItem(key, JSON.stringify(tickets));
+      temporaryTickets.delete(key);
+    } catch {
+      temporaryTickets.set(key, tickets);
+      return false;
+    }
+    return true;
+  }
+
+  // Serialise updates when several POS tabs share this browser profile.
+  if (navigator.locks) {
+    try {
+      return await navigator.locks.request(key, save);
+    } catch {
+      // Storage is still usable in browsers where Web Locks are unavailable.
+    }
+  }
+  return save();
+}
+
+function recentTicketKey(operatorId) {
+  return "apfinzespos.recent-tickets.v1:" + operatorId;
+}
+
+function renderRecentSales() {
+  const tickets = getRecentTickets(recentTicketKey(state.operatorId));
+  elements.reprintOrders.replaceChildren(...tickets.map((ticket) => {
+    const row = document.createElement("li");
+    const details = document.createElement("div");
+    details.className = "recent-sale-details";
+    const title = document.createElement("strong");
+    title.textContent = "Pedido #" + ticket.order_number;
+    const date = document.createElement("time");
+    date.dateTime = ticket.created_at;
+    date.textContent = reprintDateFormat.format(new Date(ticket.created_at));
+    details.append(title, date);
+    row.append(details);
+
+    if (ticket.cancelled) {
+      const status = document.createElement("span");
+      status.textContent = "Venda anulada";
+      row.append(status);
+      return row;
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "recent-sale-actions";
+    const reprint = document.createElement("button");
+    reprint.type = "button";
+    reprint.className = "button";
+    reprint.textContent = "Reimprimir talões";
+    reprint.setAttribute("aria-label", "Reimprimir talões do pedido #" + ticket.order_number);
+    reprint.addEventListener("click", async () => {
+      if (state.printing || state.cancelling) return;
+      elements.reprintStatus.textContent = "";
+      try {
+        await printTicket(ticket);
+      } catch {
+        elements.reprintStatus.textContent = "Não foi possível abrir a impressão dos talões.";
+      }
+    });
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "button button--danger";
+    cancel.textContent = "Anular venda";
+    cancel.setAttribute("aria-label", "Anular venda do pedido #" + ticket.order_number);
+    cancel.addEventListener("click", () => cancelRecentSale(ticket, cancel));
+    actions.append(reprint, cancel);
+    row.append(actions);
+    return row;
+  }));
+  return tickets.length;
+}
+
+async function cancelRecentSale(ticket, button) {
+  if (state.cancelling || state.printing || state.submitting) return;
+  if (!window.confirm("Anular a venda do pedido #" + ticket.order_number + "? O stock será reposto.")) return;
+
+  const key = recentTicketKey(state.operatorId);
+  state.cancelling = true;
+  button.setAttribute("aria-disabled", "true");
+  elements.reprintStatus.textContent = "A anular venda…";
+  renderBasket();
+  try {
+    let confirmation = "Venda #" + ticket.order_number + " anulada.";
+    try {
+      const csrf = await fetchJson("/api/auth/csrf");
+      await fetchJson("/api/orders/" + encodeURIComponent(ticket.id) + "/cancel", {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf.csrfToken }
+      });
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      confirmation = "A venda #" + ticket.order_number + " já tinha sido anulada.";
+    }
+
+    await saveRecentTicket(key, { ...ticket, cancelled: true });
+    await loadPage();
+    for (const [id, entry] of state.basket) {
+      const item = state.items.find((candidate) => String(candidate.id) === id);
+      if (item) entry.item = { ...entry.item, stock: item.stock };
+    }
+    renderRecentSales();
+    elements.reprintStatus.textContent = confirmation;
+    if (elements.reprintDialog.open) {
+      elements.reprintDialog.querySelector("[autofocus]").focus();
+    } else {
+      setFeedback(confirmation, "success");
+    }
+  } catch (error) {
+    elements.reprintStatus.textContent = error.message;
+    if (!elements.reprintDialog.open) setFeedback(error.message, "error");
+  } finally {
+    button.removeAttribute("aria-disabled");
+    state.cancelling = false;
+    renderBasket();
+  }
+}
+
+elements.reprint.addEventListener("click", () => {
+  if (state.operatorId == null || state.submitting) return;
+  elements.reprintStatus.textContent = renderRecentSales() ? "" : "Ainda não há vendas guardadas.";
+  elements.reprintDialog.showModal();
+});
+
+async function printTicket(ticket) {
+  state.printing = true;
+  try {
+    await printStationTickets(ticket);
+  } finally {
+    state.printing = false;
+  }
+}
+
 async function printStationTickets(order) {
   const groups = new Map();
   for (const line of order.items) {
@@ -401,7 +580,7 @@ async function printStationTickets(order) {
 
     return `
       <section class="ticket${index === all.length - 1 ? " ticket--last" : ""}">
-        ${state.ticketHeader ? `<div class="ticket-header">${escapeHtml(state.ticketHeader)}</div>` : ""}
+        ${order.ticketHeader ? `<div class="ticket-header">${escapeHtml(order.ticketHeader)}</div>` : ""}
         <h1>${escapeHtml(station)}</h1>
         <div class="details">
           <strong>Pedido #${escapeHtml(order.order_number)}</strong>
@@ -497,7 +676,7 @@ async function printStationTickets(order) {
 }
 
 async function checkout() {
-  if (state.submitting || state.basket.size === 0) return;
+  if (state.submitting || state.printing || state.cancelling || state.basket.size === 0) return;
 
   state.submitting = true;
   if (!state.checkoutKey) state.checkoutKey = crypto.randomUUID();
@@ -505,6 +684,8 @@ async function checkout() {
   renderBasket();
   setFeedback("");
 
+  const operatorId = state.operatorId;
+  const ticketHeader = state.ticketHeader;
   let order;
   try {
     const csrf = await fetchJson("/api/auth/csrf");
@@ -526,7 +707,6 @@ async function checkout() {
     state.basket.clear();
     state.checkoutKey = null;
     order = result.order;
-    await loadPage();
   } catch (error) {
     if (error.status && error.status < 500 && error.status !== 429) state.checkoutKey = null;
     renderProducts();
@@ -541,12 +721,31 @@ async function checkout() {
 
   if (!order) return;
 
-  const confirmation = "Venda #" + order.order_number + " registada com sucesso.";
-  setFeedback(confirmation, "success");
+  state.submitting = true;
+  renderBasket();
   try {
-    await printStationTickets(order);
-  } catch {
-    setFeedback(confirmation + " Não foi possível abrir a impressão dos talões.", "error");
+    const ticket = {
+      id: order.id,
+      order_number: order.order_number,
+      created_at: order.created_at,
+      ticketHeader,
+      items: order.items.map(({ station_name, item_name, quantity }) => ({
+        station_name, item_name, quantity
+      }))
+    };
+    const saved = operatorId != null && await saveRecentTicket(recentTicketKey(operatorId), ticket);
+    await loadPage();
+    const confirmation = "Venda #" + order.order_number + " registada com sucesso.";
+    const storageNote = saved ? "" : " O talão não ficou guardado neste navegador.";
+    setFeedback(confirmation + storageNote, saved ? "success" : "error");
+    try {
+      await printTicket(ticket);
+    } catch {
+      setFeedback(confirmation + " Não foi possível abrir a impressão dos talões." + storageNote, "error");
+    }
+  } finally {
+    state.submitting = false;
+    renderBasket();
   }
 }
 
