@@ -1,0 +1,101 @@
+body.login-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(16px, 5vw, 40px);
+  background: #eaf3f1;
+}
+
+.login-card {
+  width: min(100%, 26rem);
+  min-width: 0;
+  padding: clamp(20px, 6vw, 36px);
+  background: #fff;
+  border: 1px solid #cadeda;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px #172b3514;
+}
+
+.login-brand {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.login-brand__name {
+  margin: 0;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.login-card h1 {
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.login-intro {
+  margin: 8px 0 24px;
+  color: #475e64;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.login-form, .login-field { display: grid; gap: 8px; }
+.login-form { gap: 16px; }
+.login-field label { font-weight: 700; }
+.login-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #6d858b;
+  border-radius: 10px;
+  color: #172b35;
+  background: #fff;
+  font: inherit;
+  font-size: max(1rem, 16px);
+}
+
+.login-password { display: flex; flex-wrap: wrap; gap: 8px; }
+.login-password input { flex: 1 1 110px; }
+.login-toggle {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #6d858b;
+  border-radius: 10px;
+  color: #0e625e;
+  background: #f3f8f7;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.login-card :is(input, button):focus-visible {
+  outline: 3px solid #135894;
+  outline-offset: 3px;
+}
+
+.login-card .login-submit { min-height: 48px; background: #0e625e; font-size: 1rem; }
+.login-card .login-submit:hover { background: #0a514e; }
+.login-card .login-submit[aria-disabled="true"] { cursor: progress; }
+.login-error { margin: 0; color: #8e2921; line-height: 1.5; }
+.login-error:empty { margin-top: -16px; }
+.login-error:not(:empty) {
+  padding: 10px 12px;
+  border: 1px solid #efc7c2;
+  border-radius: 10px;
+  background: #fff1ef;
+}
+
+.login-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
