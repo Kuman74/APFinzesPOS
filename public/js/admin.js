@@ -8,6 +8,13 @@ let salesData = null;
 let settingsData = null;
 let usersData = null;
 let eventsData = null;
+let salesFilters = {};
+let tabRequest = 0;
+
+function salesQuery(filters = salesFilters) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+  return query.size ? "?" + query : "";
+}
 
 async function api(url, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers || {}) };
@@ -40,7 +47,8 @@ function message(text, isError = false) {
   feedbackEl.textContent = text;
   feedbackEl.style.color = isError ? "#b3261e" : "";
 }
-async function loadTab(tab = activeTab) {
+async function loadTab(tab = activeTab, filters = salesFilters) {
+  const request = ++tabRequest;
   activeTab = tab;
   document.querySelectorAll("[data-tab]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
@@ -48,24 +56,37 @@ async function loadTab(tab = activeTab) {
   contentEl.innerHTML = '<p class="loading">A carregar…</p>';
   try {
     if (tab === "menu") {
-      menuData = await api("/api/admin/menu");
+      const data = await api("/api/admin/menu");
+      if (request !== tabRequest) return;
+      menuData = data;
       renderMenu();
     } else if (tab === "events") {
-      eventsData = await api("/api/admin/events");
+      const data = await api("/api/admin/events");
+      if (request !== tabRequest) return;
+      eventsData = data;
       renderEvents();
     } else if (tab === "sales") {
-      salesData = await api("/api/admin/sales");
+      const data = await api("/api/admin/sales" + salesQuery(filters));
+      if (request !== tabRequest) return;
+      salesData = data;
+      salesFilters = filters;
       renderSales();
     } else if (tab === "users") {
-      usersData = await api("/api/admin/users");
+      const data = await api("/api/admin/users");
+      if (request !== tabRequest) return;
+      usersData = data;
       renderUsers();
     } else {
-      settingsData = await api("/api/admin/settings");
+      const data = await api("/api/admin/settings");
+      if (request !== tabRequest) return;
+      settingsData = data;
       renderSettings();
     }
     message("");
   } catch (error) {
-    contentEl.textContent = error.message;
+    if (request !== tabRequest) return;
+    if (tab === "sales" && salesData) renderSales();
+    else contentEl.textContent = error.message;
     message(error.message, true);
   }
 }
@@ -152,20 +173,43 @@ function renderTable(title, rows) {
 function renderSales() {
   const s = salesData.stats;
   const stats = [
-    ["Vendas totais", money(s.total_sales)],
+    ["Vendas no período", money(s.total_sales)],
     ["Vendas hoje", money(s.today_sales)],
     ["Pedidos", Number(s.order_count)],
     ["Pedidos hoje", Number(s.today_orders)],
     ["Artigos vendidos", Number(s.items_sold)],
     ["Média por pedido", money(s.average_order)]
   ];
-  let html = '<div class="admin-stats">' + stats.map(([label, value]) => `<div class="admin-stat"><span>${label}</span><strong>${value}</strong></div>`).join("") + '</div>';
+  const { from = "", to = "", event = "" } = salesFilters;
+  const eventOptions = [
+    { id: "", name: "Todos os eventos" },
+    { id: "none", name: "Sem evento" },
+    ...(salesData.events || []).map((entry) => ({
+      id: String(entry.id),
+      name: entry.name + " (" + entry.start_date.split("-").reverse().join("/") + ")"
+    }))
+  ];
+  let html = `<form class="admin-card sales-filters" id="sales-filters">
+    <h2>Filtros de vendas</h2>
+    <div class="sales-filters__fields">
+      <label>Evento<select name="event">${eventOptions.map((option) =>
+        `<option value="${esc(option.id)}"${option.id === event ? " selected" : ""}>${esc(option.name)}</option>`
+      ).join("")}</select></label>
+      <label>De<input type="date" name="from" value="${esc(from)}"></label>
+      <label>Até<input type="date" name="to" value="${esc(to)}"></label>
+      <div class="admin-actions">
+        <button class="button button--primary" type="submit">Aplicar filtros</button>
+        <button class="button" type="submit" value="clear" formnovalidate>Limpar</button>
+      </div>
+    </div>
+  </form>`;
+  html += '<div class="admin-stats">' + stats.map(([label, value]) => `<div class="admin-stat"><span>${label}</span><strong>${value}</strong></div>`).join("") + '</div>';
   html += renderTable("Vendas por artigo", salesData.byItem);
   html += renderTable("Vendas por categoria", salesData.byCategory);
   html += renderTable("Vendas por posto", salesData.byStation);
-  html += `<section class="admin-card"><h2>Stock restante</h2><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Artigo</th><th class="numeric">Stock</th></tr></thead><tbody>${salesData.stock.map((item) => `<tr><td>${esc(item.name)}</td><td class="numeric">${Number(item.stock)}</td></tr>`).join("") || '<tr><td colspan="2">Não existem artigos com stock limitado.</td></tr>'}</tbody></table></div></section>`;
+  html += `<section class="admin-card"><h2>Stock atual</h2><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Artigo</th><th class="numeric">Stock</th></tr></thead><tbody>${salesData.stock.map((item) => `<tr><td>${esc(item.name)}</td><td class="numeric">${Number(item.stock)}</td></tr>`).join("") || '<tr><td colspan="2">Não existem artigos com stock limitado.</td></tr>'}</tbody></table></div></section>`;
   html += `<section class="admin-card"><div class="admin-toolbar"><h2>Últimos pedidos</h2><button class="button" data-action="export-csv">Exportar CSV</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Pedido</th><th>Data</th><th>Evento</th><th>Artigos</th><th>Estado</th><th class="numeric">Total</th><th></th></tr></thead><tbody>
-  ${salesData.recent.map((order) => `<tr><td>#${esc(order.order_number)}</td><td>${esc(new Date(order.created_at).toLocaleString("pt-PT"))}</td><td>${esc(order.event_name || "Sem evento")}</td><td>${order.items.map((item) => esc(item.quantity) + " × " + esc(item.name)).join(", ")}</td><td>${order.status === "completed" ? "Concluído" : "Anulado"}</td><td class="numeric">${money(order.total)}</td><td>${order.status === "completed" ? `<button class="button button--danger" data-action="cancel-order" data-id="${order.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7">Ainda não existem pedidos.</td></tr>'}
+  ${salesData.recent.map((order) => `<tr><td>#${esc(order.order_number)}</td><td>${esc(new Date(order.created_at).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" }))}</td><td>${esc(order.event_name || "Sem evento")}</td><td>${order.items.map((item) => esc(item.quantity) + " × " + esc(item.name)).join(", ")}</td><td>${order.status === "completed" ? "Concluído" : "Anulado"}</td><td class="numeric">${money(order.total)}</td><td>${order.status === "completed" ? `<button class="button button--danger" data-action="cancel-order" data-id="${order.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7">Não existem pedidos para os filtros selecionados.</td></tr>'}
   </tbody></table></div><p class="muted">A anulação repõe o stock dos artigos que ainda existem e têm stock limitado.</p></section>`;
   contentEl.innerHTML = html;
 }
@@ -216,8 +260,7 @@ function exportCsv() {
   for (const order of salesData.recent) {
     for (const item of order.items) rows.push([order.order_number, order.created_at, item.name, "", "", item.quantity, "", ""]);
   }
-  // Download all sale lines, including older orders, via the dedicated export endpoint.
-  window.location.assign("/api/admin/sales/export");
+  window.location.assign("/api/admin/sales/export" + salesQuery());
 }
 async function saveCategory(id) {
   const name = document.querySelector(`[data-field="category-name"][data-id="${id}"]`).value;
@@ -358,12 +401,27 @@ async function handleAction(button) {
     return loadTab("menu");
   }
 }
+contentEl.addEventListener("submit", (event) => {
+  if (event.target.id !== "sales-filters") return;
+  event.preventDefault();
+  const filters = event.submitter?.value === "clear"
+    ? {}
+    : Object.fromEntries(new FormData(event.target));
+  if (filters.from && filters.to && filters.from > filters.to) {
+    message("A data inicial deve ser anterior ou igual à data final.", true);
+    event.target.elements.to.focus();
+    return;
+  }
+  loadTab("sales", filters);
+});
+
 contentEl.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   button.disabled = true;
   try { await handleAction(button); }
-  catch (error) { message(error.message, true); button.disabled = false; }
+  catch (error) { message(error.message, true); }
+  finally { button.disabled = false; }
 });
 contentEl.addEventListener("change", async (event) => {
   if (event.target.id !== "backup-file" || !event.target.files.length) return;

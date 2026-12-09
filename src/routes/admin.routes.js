@@ -372,17 +372,84 @@ router.post("/events/:id/close", ...write, async (req, res, next) => {
 });
 
 // Sales dashboard, aggregates and order history
-router.get("/sales", ...admin, async (_req, res, next) => {
+function salesScope(query) {
+  const { from, to, event } = query;
+  const validDate = (value) => {
+    if (typeof value !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  if ((from !== undefined && !validDate(from)) || (to !== undefined && !validDate(to)) ||
+      (from && to && from > to) ||
+      (event !== undefined && event !== "none" &&
+        (typeof event !== "string" || !/^[1-9]\d{0,18}$/.test(event) ||
+          BigInt(event) > 9223372036854775807n))) {
+    return null;
+  }
+
+  const values = [];
+  const conditions = [];
+  if (from) {
+    values.push(from);
+    conditions.push(`o.created_at >= ($${values.length}::date::timestamp AT TIME ZONE 'Europe/Lisbon')`);
+  }
+  if (to) {
+    values.push(to);
+    conditions.push(`o.created_at < ((($${values.length}::date + 1)::timestamp) AT TIME ZONE 'Europe/Lisbon')`);
+  }
+  if (event === "none") {
+    conditions.push("o.event_id IS NULL");
+  } else if (event) {
+    values.push(event);
+    conditions.push(`o.event_id = $${values.length}::bigint`);
+  }
+  const where = conditions.length ? " WHERE " + conditions.join(" AND ") : "";
+  const completed = " WHERE " + [...conditions, "o.status='completed'"].join(" AND ");
+  return { values, where, completed };
+}
+
+router.get("/sales", ...admin, async (req, res, next) => {
+  const scope = salesScope(req.query);
+  if (!scope) return res.status(400).json({ error: "Filtros de vendas inválidos." });
+
+  const breakdown = (column) => pool.query(
+    `SELECT oi.${column} AS name, SUM(oi.quantity)::int AS quantity, SUM(oi.line_total) AS revenue ` +
+    "FROM order_items oi JOIN orders o ON o.id=oi.order_id" + scope.completed +
+    ` GROUP BY oi.${column} ORDER BY revenue DESC, name`,
+    scope.values
+  );
   try {
-    const [stats, stock, byItem, byCategory, byStation, recent] = await Promise.all([
-      pool.query("SELECT COALESCE(SUM(total) FILTER (WHERE status='completed'),0) AS total_sales, COUNT(*) FILTER (WHERE status='completed') AS order_count, COALESCE(SUM(total) FILTER (WHERE status='completed' AND created_at::date=CURRENT_DATE),0) AS today_sales, COUNT(*) FILTER (WHERE status='completed' AND created_at::date=CURRENT_DATE) AS today_orders, COALESCE((SELECT SUM(quantity) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed'),0) AS items_sold, COALESCE(AVG(total) FILTER (WHERE status='completed'),0) AS average_order FROM orders"),
+    const [stats, stock, byItem, byCategory, byStation, recent, events] = await Promise.all([
+      pool.query(
+        "WITH completed_orders AS (SELECT o.id,o.total,o.created_at FROM orders o" + scope.completed + ") " +
+        "SELECT COALESCE(SUM(total),0) AS total_sales, COUNT(*) AS order_count, " +
+        "COALESCE(SUM(total) FILTER (WHERE (created_at AT TIME ZONE 'Europe/Lisbon')::date=" +
+        "(NOW() AT TIME ZONE 'Europe/Lisbon')::date),0) AS today_sales, " +
+        "COUNT(*) FILTER (WHERE (created_at AT TIME ZONE 'Europe/Lisbon')::date=" +
+        "(NOW() AT TIME ZONE 'Europe/Lisbon')::date) AS today_orders, " +
+        "COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN completed_orders o ON o.id=oi.order_id),0) AS items_sold, " +
+        "COALESCE(AVG(total),0) AS average_order FROM completed_orders",
+        scope.values
+      ),
       pool.query("SELECT id,name,stock FROM items WHERE stock IS NOT NULL ORDER BY name"),
-      pool.query("SELECT item_name AS name,SUM(quantity)::int AS quantity,SUM(line_total) AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed' GROUP BY item_name ORDER BY revenue DESC"),
-      pool.query("SELECT category_name AS name,SUM(quantity)::int AS quantity,SUM(line_total) AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed' GROUP BY category_name ORDER BY revenue DESC"),
-      pool.query("SELECT station_name AS name,SUM(quantity)::int AS quantity,SUM(line_total) AS revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed' GROUP BY station_name ORDER BY revenue DESC"),
-      pool.query("SELECT o.id,o.order_number,o.status,o.total,o.created_at,e.name AS event_name,u.username,COALESCE(json_agg(json_build_object('name',oi.item_name,'quantity',oi.quantity) ORDER BY oi.id) FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o LEFT JOIN events e ON e.id=o.event_id LEFT JOIN users u ON u.id=o.created_by LEFT JOIN order_items oi ON oi.order_id=o.id GROUP BY o.id,e.name,u.username ORDER BY o.created_at DESC LIMIT 30")
+      breakdown("item_name"),
+      breakdown("category_name"),
+      breakdown("station_name"),
+      pool.query(
+        "SELECT o.id,o.order_number,o.status,o.total,o.created_at,e.name AS event_name,u.username," +
+        "COALESCE(json_agg(json_build_object('name',oi.item_name,'quantity',oi.quantity) ORDER BY oi.id) " +
+        "FILTER (WHERE oi.id IS NOT NULL),'[]') AS items FROM orders o " +
+        "LEFT JOIN events e ON e.id=o.event_id LEFT JOIN users u ON u.id=o.created_by " +
+        "LEFT JOIN order_items oi ON oi.order_id=o.id" + scope.where +
+        " GROUP BY o.id,e.name,u.username ORDER BY o.created_at DESC,o.id DESC LIMIT 30",
+        scope.values
+      ),
+      pool.query("SELECT id,name,start_date::text AS start_date FROM events ORDER BY start_date DESC,id DESC")
     ]);
-    res.json({ stats: stats.rows[0], stock: stock.rows, byItem: byItem.rows, byCategory: byCategory.rows, byStation: byStation.rows, recent: recent.rows });
+    res.json({
+      stats: stats.rows[0], stock: stock.rows, byItem: byItem.rows, byCategory: byCategory.rows,
+      byStation: byStation.rows, recent: recent.rows, events: events.rows
+    });
   } catch (error) { next(error); }
 });
 
@@ -414,11 +481,15 @@ router.put("/settings", ...write, async (req, res, next) => {
 });
 
 
-router.get("/sales/export", ...admin, async (_req, res, next) => {
+router.get("/sales/export", ...admin, async (req, res, next) => {
+  const scope = salesScope(req.query);
+  if (!scope) return res.status(400).json({ error: "Filtros de vendas inválidos." });
   try {
     const result = await pool.query(
       "SELECT o.order_number,o.created_at,oi.item_name,oi.category_name,oi.station_name,oi.quantity,oi.unit_price,oi.line_total " +
-      "FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.status='completed' ORDER BY o.created_at,o.order_number,oi.id"
+      "FROM orders o JOIN order_items oi ON oi.order_id=o.id" + scope.completed +
+      " ORDER BY o.created_at,o.order_number,oi.id",
+      scope.values
     );
     const quote = (value) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
     const rows = [["Pedido","Data","Item","Categoria","Posto","Qtd","Preço","Subtotal"]];
