@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172b35">
-  <title>Iniciar sessão | APFinzesPOS</title>
+  <title>Iniciar sessão | {{APP_NAME}}</title>
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/login.css">
 </head>
 <body class="login-page">
   <main class="login-card" aria-labelledby="login-title">
     <div class="login-brand">
-      <span class="brand__mark" aria-hidden="true">AP</span>
-      <p class="brand__name">APFinzesPOS</p>
+      <span class="brand__mark" aria-hidden="true">{{APP_BADGE}}</span>
+      <p class="login-brand__name">{{APP_NAME}}</p>
     </div>
-    <h1 id="login-title">Bem-vindo ao ponto de venda</h1>
-    <p class="login-intro">Inicie sessão para aceder à caixa.</p>
+    <h1 id="login-title">Iniciar sessão</h1>
+    <p class="login-intro">Introduza os seus dados para aceder à caixa.</p>
 
     <form class="login-form" id="login-form" method="post" action="/api/auth/login">
       <div class="login-field">

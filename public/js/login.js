@@ -30,7 +30,8 @@ form.addEventListener("submit", async (event) => {
 
   errorBox.textContent = "";
   submit.setAttribute("aria-disabled", "true");
-  statusBox.textContent = "A iniciar sessão…";
+  submit.textContent = "A iniciar sessão…";
+  statusBox.textContent = submit.textContent;
   try {
     const csrf = await fetch("/api/auth/csrf", { credentials: "same-origin" });
     if (!csrf.ok) {
@@ -61,6 +62,7 @@ form.addEventListener("submit", async (event) => {
   } catch {
     errorBox.textContent = "Não foi possível contactar o ponto de venda. Tente novamente.";
   } finally {
+    submit.textContent = "Entrar";
     submit.removeAttribute("aria-disabled");
     statusBox.textContent = "";
   }
