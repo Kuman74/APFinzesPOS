@@ -315,7 +315,9 @@ h2 { font-size: 21px; }
 }
 .reprint-dialog::backdrop { background: #172b3590; }
 .reprint-orders { list-style: none; padding: 0; }
-.reprint-orders li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reprint-orders li { display: grid; gap: 8px; padding-block: 10px; border-bottom: 1px solid var(--line); }
+.recent-sale-details, .recent-sale-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recent-sale-details { justify-content: space-between; }
 .reprint-orders li + li { margin-top: 8px; }
 .reprint-orders button {
   min-height: 44px;
@@ -326,4 +328,5 @@ h2 { font-size: 21px; }
   color: var(--ink);
   text-align: left;
 }
+.reprint-orders .button--danger { background: #fff4f2; color: #a52c22; border-color: #e3b9b4; }
 .reprint-orders time { color: var(--muted); font-size: 13px; }

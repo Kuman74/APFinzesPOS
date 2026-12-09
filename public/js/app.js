@@ -8,6 +8,7 @@ const state = {
   checkoutKey: null,
   submitting: false,
   printing: false,
+  cancelling: false,
   operatorId: null,
   currencySymbol: "€",
   ticketHeader: ""
@@ -238,7 +239,7 @@ function renderBasket() {
     ? "1 artigo"
     : quantity + " artigos";
   elements.basketTotal.textContent = formatMoney(total);
-  elements.checkout.disabled = entries.length === 0 || state.submitting;
+  elements.checkout.disabled = entries.length === 0 || state.submitting || state.cancelling;
   elements.reprint.disabled = state.operatorId == null || state.submitting;
   elements.checkout.textContent = state.submitting ? "A registar venda…" : "Finalizar venda";
 
@@ -414,7 +415,10 @@ function getRecentTickets(key) {
 
 async function saveRecentTicket(key, ticket) {
   function save() {
-    const tickets = newestTickets([ticket, ...getRecentTickets(key)]);
+    const recent = getRecentTickets(key);
+    const previous = recent.find((entry) => String(entry.id) === String(ticket.id));
+    const updated = previous?.cancelled ? { ...ticket, cancelled: true } : ticket;
+    const tickets = newestTickets([updated, ...recent]);
     try {
       localStorage.setItem(key, JSON.stringify(tickets));
       temporaryTickets.delete(key);
@@ -440,22 +444,36 @@ function recentTicketKey(operatorId) {
   return "apfinzespos.recent-tickets.v1:" + operatorId;
 }
 
-elements.reprint.addEventListener("click", () => {
-  if (state.operatorId == null || state.submitting) return;
-
+function renderRecentSales() {
   const tickets = getRecentTickets(recentTicketKey(state.operatorId));
-  elements.reprintStatus.textContent = tickets.length ? "" : "Ainda não há talões guardados.";
   elements.reprintOrders.replaceChildren(...tickets.map((ticket) => {
     const row = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button";
-    button.textContent = "Reimprimir pedido #" + ticket.order_number;
+    const details = document.createElement("div");
+    details.className = "recent-sale-details";
+    const title = document.createElement("strong");
+    title.textContent = "Pedido #" + ticket.order_number;
     const date = document.createElement("time");
     date.dateTime = ticket.created_at;
     date.textContent = reprintDateFormat.format(new Date(ticket.created_at));
-    button.addEventListener("click", async () => {
-      if (state.printing) return;
+    details.append(title, date);
+    row.append(details);
+
+    if (ticket.cancelled) {
+      const status = document.createElement("span");
+      status.textContent = "Venda anulada";
+      row.append(status);
+      return row;
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "recent-sale-actions";
+    const reprint = document.createElement("button");
+    reprint.type = "button";
+    reprint.className = "button";
+    reprint.textContent = "Reimprimir talões";
+    reprint.setAttribute("aria-label", "Reimprimir talões do pedido #" + ticket.order_number);
+    reprint.addEventListener("click", async () => {
+      if (state.printing || state.cancelling) return;
       elements.reprintStatus.textContent = "";
       try {
         await printTicket(ticket);
@@ -463,9 +481,67 @@ elements.reprint.addEventListener("click", () => {
         elements.reprintStatus.textContent = "Não foi possível abrir a impressão dos talões.";
       }
     });
-    row.append(button, date);
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "button button--danger";
+    cancel.textContent = "Anular venda";
+    cancel.setAttribute("aria-label", "Anular venda do pedido #" + ticket.order_number);
+    cancel.addEventListener("click", () => cancelRecentSale(ticket, cancel));
+    actions.append(reprint, cancel);
+    row.append(actions);
     return row;
   }));
+  return tickets.length;
+}
+
+async function cancelRecentSale(ticket, button) {
+  if (state.cancelling || state.printing || state.submitting) return;
+  if (!window.confirm("Anular a venda do pedido #" + ticket.order_number + "? O stock será reposto.")) return;
+
+  const key = recentTicketKey(state.operatorId);
+  state.cancelling = true;
+  button.setAttribute("aria-disabled", "true");
+  elements.reprintStatus.textContent = "A anular venda…";
+  renderBasket();
+  try {
+    let confirmation = "Venda #" + ticket.order_number + " anulada.";
+    try {
+      const csrf = await fetchJson("/api/auth/csrf");
+      await fetchJson("/api/orders/" + encodeURIComponent(ticket.id) + "/cancel", {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf.csrfToken }
+      });
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      confirmation = "A venda #" + ticket.order_number + " já tinha sido anulada.";
+    }
+
+    await saveRecentTicket(key, { ...ticket, cancelled: true });
+    await loadPage();
+    for (const [id, entry] of state.basket) {
+      const item = state.items.find((candidate) => String(candidate.id) === id);
+      if (item) entry.item = { ...entry.item, stock: item.stock };
+    }
+    renderRecentSales();
+    elements.reprintStatus.textContent = confirmation;
+    if (elements.reprintDialog.open) {
+      elements.reprintDialog.querySelector("[autofocus]").focus();
+    } else {
+      setFeedback(confirmation, "success");
+    }
+  } catch (error) {
+    elements.reprintStatus.textContent = error.message;
+    if (!elements.reprintDialog.open) setFeedback(error.message, "error");
+  } finally {
+    button.removeAttribute("aria-disabled");
+    state.cancelling = false;
+    renderBasket();
+  }
+}
+
+elements.reprint.addEventListener("click", () => {
+  if (state.operatorId == null || state.submitting) return;
+  elements.reprintStatus.textContent = renderRecentSales() ? "" : "Ainda não há vendas guardadas.";
   elements.reprintDialog.showModal();
 });
 
@@ -600,7 +676,7 @@ async function printStationTickets(order) {
 }
 
 async function checkout() {
-  if (state.submitting || state.printing || state.basket.size === 0) return;
+  if (state.submitting || state.printing || state.cancelling || state.basket.size === 0) return;
 
   state.submitting = true;
   if (!state.checkoutKey) state.checkoutKey = crypto.randomUUID();
