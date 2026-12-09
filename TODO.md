@@ -14,6 +14,7 @@ This checklist tracks the remaining implementation and verification work. Items 
 - [ ] Review responsive layout and usability on desktop, tablet and touch-sized screens.
 - [ ] Review deployment configuration, security settings, logs and documentation.
 - [ ] Resolve the deferred thermal-ticket page-break / print-preview issue, if still required.
+- [ ] Add localization for the login, POS and admin interfaces, including user-facing messages and locale-aware dates, numbers and currency. Keep Portuguese (Portugal) as the default.
 
 ## Final acceptance test — backup and restore
 
