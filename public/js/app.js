@@ -84,10 +84,6 @@ elements.basket.addEventListener("keydown", (event) => {
   elements.basketToggle.focus();
 });
 
-new ResizeObserver(() => {
-  elements.workspace.style.setProperty("--basket-height", elements.basket.offsetHeight + "px");
-}).observe(elements.basket);
-
 function setFeedback(message, tone = "") {
   elements.feedback.textContent = message;
   elements.feedback.dataset.tone = tone;
@@ -101,7 +97,7 @@ async function fetchJson(url, options = {}) {
   });
 
   if (response.status === 401) {
-    window.location.assign("/login");
+    window.location.assign("/login?expired=1");
     throw new Error("Sessão expirada.");
   }
   if (!response.ok) {
@@ -137,14 +133,18 @@ async function loadPage() {
     renderProducts();
     renderBasket();
   } catch (error) {
-    elements.products.innerHTML = "";
+    const retry = document.createElement("button");
+    retry.className = "button";
+    retry.type = "button";
+    retry.textContent = "Voltar a carregar o menu";
+    retry.addEventListener("click", loadPage);
+    elements.products.replaceChildren(retry);
     setFeedback(error.message, "error");
     elements.count.textContent = "Catálogo indisponível";
   }
 }
 
 function categoryColour(colourClass, categoryName) {
-  if (categoryName === "Sobremesa") return "dessert";
   if (["food", "hot", "cold"].includes(colourClass)) return colourClass;
   if (categoryName === "Bebidas quentes") return "hot";
   if (categoryName === "Bebidas frias") return "cold";
@@ -197,43 +197,51 @@ function renderProducts() {
     return;
   }
 
-  const cards = items.map((item) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "product-card";
-    button.dataset.itemId = String(item.id);
-    button.dataset.colour = categoryColour(item.colour_class, item.category_name);
-    button.disabled = state.checkoutKey !== null || (item.stock !== null && Number(item.stock) <= 0);
+  const groups = state.categories.map((category) => {
+    const products = items.filter((item) => String(item.category_id) === String(category.id));
+    if (!products.length) return null;
+    const group = document.createElement("section");
+    group.className = "product-group";
+    const title = document.createElement("h2");
+    title.textContent = category.name;
+    const rows = document.createElement("div");
+    rows.className = "product-group__rows";
+    rows.append(...products.map(makeProductButton));
+    group.append(title, rows);
+    return group;
+  }).filter(Boolean);
+  elements.products.replaceChildren(...groups);
+}
 
-    const name = document.createElement("span");
-    name.className = "product-card__name";
-    name.textContent = item.name;
+function makeProductButton(item) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "product-card";
+  button.dataset.itemId = String(item.id);
+  button.dataset.colour = categoryColour(item.colour_class, item.category_name);
+  const name = document.createElement("span");
+  name.className = "product-card__name";
+  name.textContent = item.name;
+  const price = document.createElement("span");
+  price.className = "product-card__price";
+  price.textContent = formatMoney(item.price);
+  button.append(name, price);
+  if (item.stock !== null) {
+    const stock = document.createElement("span");
+    stock.className = "product-card__stock";
+    button.append(stock);
+  }
+  updateProductStock(button, item);
+  return button;
+}
 
-    const meta = document.createElement("span");
-    meta.className = "product-card__meta";
-
-    const price = document.createElement("span");
-    price.className = "product-card__price";
-    price.textContent = formatMoney(Number(item.price));
-
-    const station = document.createElement("span");
-    station.className = "product-card__station";
-    station.textContent = item.station_name;
-
-    meta.append(price, station);
-    button.append(name, meta);
-
-    if (item.stock !== null && Number(item.stock) <= 0) {
-      const soldOut = document.createElement("span");
-      soldOut.className = "product-card__stock";
-      soldOut.textContent = "Esgotado";
-      button.append(soldOut);
-    }
-
-    return button;
-  });
-
-  elements.products.replaceChildren(...cards);
+function updateProductStock(button, item) {
+  const stock = item.stock === null ? null :
+    Math.max(0, Number(item.stock) - (state.basket.get(String(item.id))?.quantity || 0));
+  button.disabled = state.checkoutKey !== null || stock === 0;
+  button.toggleAttribute("data-sold-out", stock === 0);
+  const label = button.querySelector(".product-card__stock");
+  if (label) label.textContent = stock === 0 ? "Esgotado" : "Restam " + stock;
 }
 
 function addItem(itemId) {
@@ -277,7 +285,23 @@ function removeItem(itemId) {
   renderBasket();
 }
 
+const clearBasket = document.getElementById("basket-clear");
+clearBasket.addEventListener("click", async () => {
+  if (!await askAction("Limpar pedido", "Retirar todos os artigos do pedido atual?")) return;
+  if (state.submitting || state.checkoutKey) return;
+  state.basket.clear();
+  renderBasket();
+  elements.products.querySelector("button:enabled")?.focus();
+});
+
+let totalFlash;
 function renderBasket() {
+  const items = new Map(state.items.map((item) => [String(item.id), item]));
+  for (const button of elements.products.querySelectorAll("[data-item-id]")) {
+    const item = items.get(button.dataset.itemId);
+    if (item) updateProductStock(button, item);
+  }
+  const focused = document.activeElement?.closest("#basket-items button");
   const entries = [...state.basket.entries()];
   const quantity = entries.reduce((sum, [, entry]) => sum + entry.quantity, 0);
   const total = entries.reduce(
@@ -289,27 +313,26 @@ function renderBasket() {
   elements.basketSummaryQuantity.textContent = quantity === 1
     ? "1 artigo"
     : quantity + " artigos";
-  elements.basketTotal.textContent = formatMoney(total);
-  elements.checkout.disabled = entries.length === 0 || state.submitting || state.cancelling;
+  const amount = formatMoney(total);
+  if (elements.basketTotal.textContent !== amount) {
+    elements.basketTotal.textContent = amount;
+    totalFlash?.cancel();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      totalFlash = elements.basketTotal.animate(
+        [{ backgroundColor: "var(--food)" }, { backgroundColor: "transparent" }], 150
+      );
+    }
+  }
+  clearBasket.disabled = !entries.length || state.checkoutKey !== null || state.submitting;
+  elements.checkout.disabled = entries.length === 0 || state.submitting || state.cancelling || state.printing;
   elements.reprint.disabled = state.operatorId == null || state.submitting;
-  elements.checkout.textContent = state.submitting ? "A registar venda…" : "Finalizar venda";
+  elements.checkout.textContent = state.printing ? "A imprimir…" : state.submitting ? "A registar pedido…" : state.checkoutKey ? "Repetir pedido" : "Imprimir senhas";
 
   if (!entries.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
 
-    const icon = document.createElement("span");
-    icon.className = "empty-state__icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = "＋";
-
-    const title = document.createElement("p");
-    title.textContent = "O pedido está vazio.";
-
-    const hint = document.createElement("span");
-    hint.textContent = "Selecione produtos para começar.";
-
-    empty.append(icon, title, hint);
+    empty.textContent = "O pedido está vazio.";
     elements.basketItems.replaceChildren(empty);
     return;
   }
@@ -381,6 +404,11 @@ function renderBasket() {
   });
 
   elements.basketItems.replaceChildren(...lines);
+  if (focused) {
+    const buttons = [...elements.basketItems.querySelectorAll("button:enabled")];
+    (buttons.find((button) => button.dataset.itemId === focused.dataset.itemId &&
+      button.dataset.change === focused.dataset.change) || buttons[0] || elements.checkout).focus();
+  }
 }
 
 elements.categories.addEventListener("click", (event) => {
@@ -389,6 +417,7 @@ elements.categories.addEventListener("click", (event) => {
   state.selectedCategory = button.dataset.category;
   renderCategories();
   renderProducts();
+  elements.categories.querySelector("[aria-pressed=true]").focus();
 });
 
 elements.products.addEventListener("click", (event) => {
@@ -547,7 +576,7 @@ function renderRecentSales() {
 
 async function cancelRecentSale(ticket, button) {
   if (state.cancelling || state.printing || state.submitting) return;
-  if (!window.confirm("Anular a venda do pedido #" + ticket.order_number + "? O stock será reposto.")) return;
+  if (!await askAction("Anular pedido", "Anular o pedido #" + ticket.order_number + " e repor o stock?")) return;
 
   const key = recentTicketKey(state.operatorId);
   state.cancelling = true;
@@ -599,10 +628,12 @@ elements.reprint.addEventListener("click", () => {
 
 async function printTicket(ticket) {
   state.printing = true;
+  renderBasket();
   try {
     await printStationTickets(ticket);
   } finally {
     state.printing = false;
+    renderBasket();
   }
 }
 
@@ -613,14 +644,10 @@ async function printStationTickets(order) {
     groups.get(line.station_name).push(line);
   }
 
-  const maxStationLines = Math.max(1, ...[...groups.values()].map((lines) => lines.length));
-  // Chromium needs a concrete page height; "auto" is ignored by some print drivers.
-  const pageHeightMm = Math.max(55, 38 + maxStationLines * 10);
-
   const createdAt = new Date(order.created_at);
   const dateText = new Intl.DateTimeFormat("pt-PT", {
-    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-    hour12: false
+    hour: "2-digit", minute: "2-digit",
+    hour12: false, timeZone: "Europe/Lisbon"
   }).format(createdAt);
 
   const pages = [...groups.entries()].map(([station, lines], index, all) => {
@@ -635,7 +662,7 @@ async function printStationTickets(order) {
         ${order.ticketHeader ? `<div class="ticket-header">${escapeHtml(order.ticketHeader)}</div>` : ""}
         <h1>${escapeHtml(station)}</h1>
         <div class="details">
-          <strong>Pedido #${escapeHtml(order.order_number)}</strong>
+          <strong>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</strong>
           <time>${escapeHtml(dateText)}</time>
         </div>
         <div class="separator"></div>
@@ -646,12 +673,11 @@ async function printStationTickets(order) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;
-  frame.style.cssText = "position: fixed; width: 0; height: 0; border: 0;";
   const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
   frame.srcdoc = `<!doctype html>
 <html lang="pt-PT">
-<head><meta charset="utf-8"><title>Pedido #${escapeHtml(order.order_number)}</title></head>
-<body>${pages}</body>
+<head><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css?v=price-board"><title>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</title></head>
+<body class="ticket-page">${pages}</body>
 </html>`;
 
   document.getElementById("ticket-print-frame")?.remove();
@@ -660,70 +686,9 @@ async function printStationTickets(order) {
   await loaded;
 
   const printWindow = frame.contentWindow;
-  // A constructed stylesheet keeps the print layout compatible with the page's CSP.
-  const ticketStyles = new printWindow.CSSStyleSheet();
-  ticketStyles.replaceSync(`
-  @page { size: 80mm ${pageHeightMm}mm; margin: 3mm; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; width: 100%; color: #000; }
-  body {
-    width: 74mm;
-    margin: 0 auto;
-    font-family: "Arial Narrow", Arial, sans-serif;
-    font-size: 14px;
-    line-height: 1.25;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-  .ticket {
-    width: 100%;
-    padding: 0 0 5mm;
-    margin: 0;
-    page-break-after: always !important;
-    break-after: page !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  .ticket--last { page-break-after: auto !important; break-after: auto !important; }
-  .ticket-header { margin: 0 0 2mm; text-align: center; font-size: 11px; font-weight: 700; }
-  h1 {
-    margin: 0 0 2.5mm;
-    padding: 0;
-    text-align: center;
-    font-size: 21px;
-    line-height: 1.15;
-    font-weight: 800;
-    letter-spacing: .1px;
-  }
-  .details {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 3mm;
-    font-family: "Courier New", monospace;
-    font-size: 10px;
-    white-space: nowrap;
-  }
-  .details strong { font-weight: 700; }
-  .separator {
-    margin: 2mm 0 2.5mm;
-    border-top: 1px dashed #000;
-  }
-  main { display: flex; flex-direction: column; gap: 1.5mm; }
-  .item {
-    display: grid;
-    grid-template-columns: 13mm minmax(0, 1fr);
-    gap: 1mm;
-    align-items: start;
-    font-size: 16px;
-    line-height: 1.3;
-    font-weight: 700;
-    overflow-wrap: anywhere;
-  }
-  .quantity { white-space: nowrap; }
-  .item-name { min-width: 0; }
-  `);
-  frame.contentDocument.adoptedStyleSheets = [ticketStyles];
+  if (!printWindow || typeof printWindow.print !== "function") throw new Error("Impressão indisponível.");
+  if (frame.contentDocument.fonts) await frame.contentDocument.fonts.ready;
+  printWindow.focus();
   printWindow.print();
 }
 
@@ -740,9 +705,11 @@ async function checkout() {
   const ticketHeader = state.ticketHeader;
   let order;
   try {
-    const csrf = await fetchJson("/api/auth/csrf");
+    const signal = AbortSignal.timeout(15000);
+    const csrf = await fetchJson("/api/auth/csrf", { signal });
     const result = await fetchJson("/api/orders", {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
         "X-CSRF-Token": csrf.csrfToken
@@ -764,7 +731,7 @@ async function checkout() {
     if (error.status && error.status < 500 && error.status !== 429) state.checkoutKey = null;
     renderProducts();
     setFeedback(
-      error.message + " O pedido mantém-se no cesto; pode tentar novamente.",
+      state.checkoutKey ? "Sem confirmação do servidor. Selecione Repetir pedido." : error.message + " Reveja o pedido e tente novamente.",
       "error"
     );
   } finally {
@@ -788,13 +755,15 @@ async function checkout() {
     };
     const saved = operatorId != null && await saveRecentTicket(recentTicketKey(operatorId), ticket);
     await loadPage();
-    const confirmation = "Venda #" + order.order_number + " registada com sucesso.";
+    const confirmation = "Pedido #" + order.order_number + " registado.";
     const storageNote = saved ? "" : " O talão não ficou guardado neste navegador.";
     setFeedback(confirmation + storageNote, saved ? "success" : "error");
     try {
       await printTicket(ticket);
+      const count = new Set(ticket.items.map((line) => line.station_name)).size;
+      setFeedback(confirmation + " " + count + (count === 1 ? " senha enviada para impressão." : " senhas enviadas para impressão.") + storageNote);
     } catch {
-      setFeedback(confirmation + " Não foi possível abrir a impressão dos talões." + storageNote, "error");
+      setFeedback(confirmation + " Não foi possível abrir a impressão. Abra Vendas recentes e reimprima as senhas." + storageNote, "error");
     }
   } finally {
     state.submitting = false;

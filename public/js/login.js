@@ -2,17 +2,12 @@
 
 const form = document.getElementById("login-form");
 const password = document.getElementById("password");
-const toggle = document.getElementById("login-toggle");
 const submit = document.getElementById("login-submit");
 const statusBox = document.getElementById("login-status");
 const errorBox = document.getElementById("login-error");
-
-toggle.hidden = false;
-toggle.addEventListener("click", () => {
-  const showing = password.type === "password";
-  password.type = showing ? "text" : "password";
-  toggle.firstChild.nodeValue = showing ? "Ocultar" : "Mostrar";
-});
+if (new URLSearchParams(location.search).has("expired")) {
+  errorBox.textContent = "Sessão terminada. Entre novamente.";
+}
 
 function loginError(response, fallback) {
   if (response.status === 429) {

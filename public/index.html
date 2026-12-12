@@ -3,26 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172b35">
+  <meta name="theme-color" content="#fbf4e4">
   <title>{{APP_NAME}} | Ponto de venda</title>
-  <link rel="stylesheet" href="/css/app.css?v=portrait-menu">
-  <script src="/js/app.js?v=portrait-menu" defer></script>
+  <link rel="stylesheet" href="/css/app.css?v=price-board">
+  <script src="/js/action-dialog.js" defer></script>
+  <script src="/js/app.js?v=price-board" defer></script>
 </head>
 <body class="pos-page">
   <header class="topbar">
     <div class="brand">
-      <span class="brand__mark" aria-hidden="true">{{APP_BADGE}}</span>
+
       <div>
         <p class="brand__name">{{APP_NAME}}</p>
-        <p class="brand__subtitle">Ponto de venda</p>
+
       </div>
     </div>
+    <span class="operator" id="operator-name">A carregar…</span>
     <button class="button button--quiet pos-menu-toggle" id="pos-menu-toggle" type="button"
       aria-label="Menu" aria-expanded="false" aria-controls="pos-menu-actions">
-      <span aria-hidden="true">☰</span>
+      Menu
     </button>
     <div class="topbar__actions" id="pos-menu-actions">
-      <span class="operator" id="operator-name">A carregar utilizador…</span>
       <a class="button button--quiet" id="admin-link" href="/admin" hidden>Gestão</a>
       <button class="button button--quiet" id="reprint-button" type="button" disabled>Vendas recentes</button>
       <button class="button button--quiet" id="logout-button" type="button">Terminar sessão</button>
@@ -35,8 +36,8 @@
     <section class="catalogue" aria-labelledby="catalogue-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Venda atual</p>
-          <h1 id="catalogue-title">Selecionar produtos</h1>
+
+          <h1 id="catalogue-title">Caixa</h1>
         </div>
         <span class="item-count" id="catalogue-count">A carregar…</span>
       </div>
@@ -50,7 +51,7 @@
     <aside class="basket" id="pos-basket" aria-labelledby="basket-title">
       <div class="basket__heading">
         <div>
-          <p class="eyebrow">Pedido</p>
+
           <h2 id="basket-title">Pedido atual</h2>
         </div>
         <span class="basket__badge" id="basket-quantity">0</span>
@@ -58,9 +59,9 @@
 
       <div class="basket__items" id="basket-items">
         <div class="empty-state">
-          <span class="empty-state__icon" aria-hidden="true">＋</span>
+
           <p>O pedido está vazio.</p>
-          <span>Selecione produtos para começar.</span>
+
         </div>
       </div>
 
@@ -72,9 +73,10 @@
           <strong id="basket-total">0,00 €</strong>
         </div>
         <button class="button button--primary button--wide" id="checkout-button" type="button" disabled>
-          Finalizar venda
+          Imprimir senhas
         </button>
-        <p class="checkout-note">A venda será registada e os talões serão separados por estação.</p>
+
+        <button class="button basket-clear" id="basket-clear" type="button" disabled>Limpar pedido</button>
       </div>
     </aside>
     <p class="feedback feedback--toast" id="catalogue-feedback" role="status"></p>

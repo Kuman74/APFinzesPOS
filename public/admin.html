@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172b35">
+  <meta name="theme-color" content="#fbf4e4">
   <title>{{APP_NAME}} | Gestão</title>
-  <link rel="stylesheet" href="/css/app.css?v=sales-filters">
-  <script src="/js/admin.js?v=sales-filters" defer></script>
+  <link rel="stylesheet" href="/css/app.css?v=price-board">
+  <script src="/js/action-dialog.js" defer></script>
+  <script src="/js/admin.js?v=price-board" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand__mark" aria-hidden="true">{{APP_BADGE}}</span>
-      <div><p class="brand__name">{{APP_NAME}}</p><p class="brand__subtitle">Gestão</p></div>
+
+      <div><p class="brand__name">{{APP_NAME}}</p></div>
     </div>
     <div class="topbar__actions">
       <a class="button button--quiet" href="/">Voltar à caixa</a>
@@ -22,7 +23,7 @@
   </header>
   <main class="admin-workspace">
     <div class="section-heading">
-      <div><p class="eyebrow">Administração</p><h1>Gestão</h1></div>
+      <div><h1>Gestão</h1></div>
     </div>
     <nav class="admin-tabs" aria-label="Secções de gestão">
       <button type="button" data-tab="menu" aria-pressed="true">Menu</button>

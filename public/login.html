@@ -3,19 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172b35">
+  <meta name="theme-color" content="#fbf4e4">
   <title>Iniciar sessão | {{APP_NAME}}</title>
-  <link rel="stylesheet" href="/css/app.css">
-  <link rel="stylesheet" href="/css/login.css">
+  <link rel="stylesheet" href="/css/app.css?v=price-board">
 </head>
 <body class="login-page">
   <main class="login-card" aria-labelledby="login-title">
     <div class="login-brand">
-      <span class="brand__mark" aria-hidden="true">{{APP_BADGE}}</span>
+
       <p class="login-brand__name">{{APP_NAME}}</p>
     </div>
     <h1 id="login-title">Iniciar sessão</h1>
-    <p class="login-intro">Introduza os seus dados para aceder à caixa.</p>
+
 
     <form class="login-form" id="login-form" method="post" action="/api/auth/login">
       <div class="login-field">
@@ -28,7 +27,6 @@
         <div class="login-password">
           <input id="password" name="password" type="password" autocomplete="current-password"
             required maxlength="256">
-          <button class="login-toggle" id="login-toggle" type="button" aria-controls="password" hidden>Mostrar<span class="login-sr-only"> palavra-passe</span></button>
         </div>
       </div>
       <button class="button button--primary button--wide login-submit" id="login-submit" type="submit">Entrar</button>
