@@ -279,12 +279,6 @@ function changeQuantity(itemId, difference) {
   renderBasket();
 }
 
-function removeItem(itemId) {
-  state.basket.delete(itemId);
-  setFeedback("");
-  renderBasket();
-}
-
 const clearBasket = document.getElementById("basket-clear");
 clearBasket.addEventListener("click", async () => {
   if (!await askAction("Limpar pedido", "Retirar todos os artigos do pedido atual?")) return;
@@ -334,6 +328,7 @@ function renderBasket() {
 
     empty.textContent = "O pedido está vazio.";
     elements.basketItems.replaceChildren(empty);
+    if (focused) elements.products.querySelector("button:enabled")?.focus({ preventScroll: true });
     return;
   }
 
@@ -342,15 +337,10 @@ function renderBasket() {
     line.className = "basket-line";
     line.dataset.colour = categoryColour(entry.item.colour_class, entry.item.category_name);
 
-    const details = document.createElement("div");
     const name = document.createElement("div");
     name.className = "basket-line__name";
     name.textContent = entry.item.name;
 
-    const price = document.createElement("div");
-    price.className = "basket-line__price";
-    price.textContent = formatMoney(Number(entry.item.price)) + " / unidade";
-    details.append(name, price);
 
     const controls = document.createElement("div");
     controls.className = "basket-line__controls";
@@ -361,7 +351,7 @@ function renderBasket() {
     decrease.dataset.itemId = itemId;
     decrease.disabled = state.checkoutKey !== null;
     decrease.dataset.change = "-1";
-    decrease.setAttribute("aria-label", "Diminuir " + entry.item.name);
+    decrease.setAttribute("aria-label", (entry.quantity === 1 ? "Retirar " : "Diminuir ") + entry.item.name);
     decrease.textContent = "−";
 
     const value = document.createElement("span");
@@ -382,24 +372,11 @@ function renderBasket() {
 
     controls.append(decrease, value, increase);
 
-    const summary = document.createElement("div");
-    summary.className = "basket-line__summary";
-
     const subtotal = document.createElement("div");
     subtotal.className = "basket-line__subtotal";
     subtotal.textContent = formatMoney(Number(entry.item.price) * entry.quantity);
 
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "basket-line__remove";
-    remove.dataset.itemId = itemId;
-    remove.dataset.remove = "true";
-    remove.disabled = state.checkoutKey !== null;
-    remove.setAttribute("aria-label", "Remover " + entry.item.name + " do pedido");
-    remove.textContent = "Remover";
-
-    summary.append(subtotal, remove);
-    line.append(details, controls, summary);
+    line.append(name, controls, subtotal);
     return line;
   });
 
@@ -426,12 +403,6 @@ elements.products.addEventListener("click", (event) => {
 });
 
 elements.basketItems.addEventListener("click", (event) => {
-  const removeButton = event.target.closest("button[data-item-id][data-remove]");
-  if (removeButton) {
-    removeItem(removeButton.dataset.itemId);
-    return;
-  }
-
   const quantityButton = event.target.closest("button[data-item-id][data-change]");
   if (quantityButton) {
     changeQuantity(quantityButton.dataset.itemId, Number(quantityButton.dataset.change));
@@ -676,7 +647,7 @@ async function printStationTickets(order) {
   const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
   frame.srcdoc = `<!doctype html>
 <html lang="pt-PT">
-<head><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css?v=price-board"><title>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</title></head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css?v=price-board-basket"><title>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</title></head>
 <body class="ticket-page">${pages}</body>
 </html>`;
 

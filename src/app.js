@@ -76,6 +76,11 @@ app.use("/css", express.static(path.join(publicDirectory, "css"), {
   etag: true,
   maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
 }));
+app.use("/fonts", express.static(path.join(publicDirectory, "fonts"), {
+  index: false,
+  etag: true,
+  maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
+}));
 app.use("/js", express.static(path.join(publicDirectory, "js"), {
   index: false,
   etag: true,
