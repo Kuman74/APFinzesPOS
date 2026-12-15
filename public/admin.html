@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fbf4e4">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf4e4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24211c">
+  <script src="/js/theme.js"></script>
   <title>{{APP_NAME}} | Gestão</title>
-  <link rel="stylesheet" href="/css/app.css?v=price-board-basket">
+  <link rel="stylesheet" href="/css/app.css?v=price-board-theme">
   <script src="/js/action-dialog.js" defer></script>
   <script src="/js/admin.js?v=price-board-basket" defer></script>
 </head>
@@ -18,6 +20,14 @@
     <div class="topbar__actions">
       <a class="button button--quiet" href="/">Voltar à caixa</a>
       <span class="operator" id="admin-user"></span>
+      <label class="theme-control" hidden>
+        Aparência
+        <select id="theme-choice">
+          <option value="system">Sistema</option>
+          <option value="light">Claro</option>
+          <option value="dark">Escuro</option>
+        </select>
+      </label>
       <button class="button button--quiet" id="logout-button" type="button">Terminar sessão</button>
     </div>
   </header>

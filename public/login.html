@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fbf4e4">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf4e4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24211c">
+  <script src="/js/theme.js"></script>
   <title>Iniciar sessão | {{APP_NAME}}</title>
-  <link rel="stylesheet" href="/css/app.css?v=price-board-basket">
+  <link rel="stylesheet" href="/css/app.css?v=price-board-theme">
 </head>
 <body class="login-page">
   <main class="login-card" aria-labelledby="login-title">
@@ -33,6 +35,14 @@
       <p class="login-sr-only" id="login-status" role="status"></p>
       <p class="login-error" id="login-error" role="alert"></p>
     </form>
+    <label class="theme-control" hidden>
+      Aparência
+      <select id="theme-choice">
+        <option value="system">Sistema</option>
+        <option value="light">Claro</option>
+        <option value="dark">Escuro</option>
+      </select>
+    </label>
   </main>
   <script src="/js/login.js" defer></script>
 </body>

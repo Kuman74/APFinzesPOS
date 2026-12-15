@@ -30,10 +30,49 @@
   --hot: #b93a26;
   --cold: #17606f;
   --white: #fff;
+  --action-ink: var(--white);
+  --food-ink: var(--ink);
+  --hot-ink: var(--white);
+  --cold-ink: var(--white);
+  --focus: var(--ink);
+  --total-flash: var(--food);
   --rule: 1px solid var(--ink);
   --s: 4px;
   --face: "Barlow Condensed", "Arial Narrow", sans-serif;
   --mono: "IBM Plex Mono", monospace;
+}
+@supports (color: light-dark(black, white)) {
+  :root {
+    color-scheme: light dark;
+    --paper: light-dark(#fbf4e4, #24211c);
+    --ink: light-dark(#221d18, #f4eadb);
+    --red: light-dark(#a42c22, #e88f82);
+    --hot: light-dark(#b93a26, #f2a294);
+    --cold: light-dark(#17606f, #78c3c9);
+    --action-ink: light-dark(#fff, #211b16);
+    --food-ink: light-dark(#221d18, #211b16);
+    --hot-ink: var(--action-ink);
+    --cold-ink: var(--action-ink);
+    --focus: light-dark(#221d18, #f4cc7f);
+    --total-flash: light-dark(#e3a72f, #47361f);
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+}
+.theme-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-control select {
+  width: auto;
+}
+.login-card .theme-control {
+  margin-top: 16px;
 }
 *,
 *::before,
@@ -84,7 +123,7 @@ button {
   touch-action: manipulation;
 }
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 .button,
@@ -112,7 +151,7 @@ button {
 .button--primary,
 .button--danger {
   background: var(--red);
-  color: var(--white);
+  color: var(--action-ink);
   border-color: var(--red);
 }
 .button--danger {
@@ -263,15 +302,15 @@ input[type="checkbox"] {
 }
 [data-colour="food"] {
   --block: var(--food);
-  --type: var(--ink);
+  --type: var(--food-ink);
 }
 [data-colour="hot"] {
   --block: var(--hot);
-  --type: var(--white);
+  --type: var(--hot-ink);
 }
 [data-colour="cold"] {
   --block: var(--cold);
-  --type: var(--white);
+  --type: var(--cold-ink);
 }
 .product-card:active {
   background: var(--type, var(--white));
@@ -612,6 +651,7 @@ dialog .admin-actions {
   pointer-events: none;
 }
 .ticket-page {
+  color-scheme: light;
   background: white;
   color: black;
   font-family: var(--mono);

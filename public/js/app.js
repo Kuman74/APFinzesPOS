@@ -313,7 +313,7 @@ function renderBasket() {
     totalFlash?.cancel();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       totalFlash = elements.basketTotal.animate(
-        [{ backgroundColor: "var(--food)" }, { backgroundColor: "transparent" }], 150
+        [{ backgroundColor: "var(--total-flash)" }, { backgroundColor: "transparent" }], 150
       );
     }
   }
@@ -647,7 +647,7 @@ async function printStationTickets(order) {
   const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
   frame.srcdoc = `<!doctype html>
 <html lang="pt-PT">
-<head><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css?v=price-board-basket"><title>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</title></head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css?v=price-board-theme"><title>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</title></head>
 <body class="ticket-page">${pages}</body>
 </html>`;
 
