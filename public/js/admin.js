@@ -90,46 +90,91 @@ async function loadTab(tab = activeTab, filters = salesFilters) {
     message(error.message, true);
   }
 }
+function menuOrderButtons(kind, id, index, length, categoryId = null) {
+  const category = categoryId === null ? "" : ' data-category-id="' + esc(categoryId) + '"';
+  return [-1, 1].map((direction) => {
+    const target = index + direction;
+    const label = direction < 0 ? "Subir" : "Descer";
+    return `<button class="button" data-action="move-${kind}" data-id="${id}"${category}
+      data-direction="${direction}" ${target < 0 || target >= length ? "disabled" : ""}>${label}</button>`;
+  }).join("");
+}
+
+function renderMenuItem(item, index, items, categories, categoryId) {
+  const id = esc(item.id);
+  const name = esc(item.name);
+  const stock = item.stock === null ? "Ilimitado" : Number(item.stock) === 0 ? "Esgotado" : Number(item.stock);
+  return `<details class="menu-item" id="menu-item-${id}">
+    <summary class="menu-item-row">
+      <strong class="menu-item-name">${name}</strong>
+      <span class="menu-item-price">${money(item.price)}</span>
+      <span class="menu-item-stock" ${stock === "Esgotado" ? 'data-sold-out' : ""}>
+        <span class="menu-mobile-label">Stock </span>${stock}</span>
+      <span class="menu-item-station"><span class="menu-mobile-label">Posto </span>${esc(item.station_name)}</span>
+      <span class="menu-edit-label"><span>Editar</span><span>Fechar</span></span>
+    </summary>
+    <div class="menu-editor" data-item-row="${id}">
+      <label>Nome<input data-field="item-name" data-id="${id}" value="${name}"></label>
+      <label>Preço (€)<input type="number" min="0" step="0.05" data-field="item-price" data-id="${id}" value="${Number(item.price).toFixed(2)}"></label>
+      <label>Stock<input type="number" min="0" step="1" placeholder="Ilimitado" data-field="item-stock" data-id="${id}" value="${item.stock === null ? "" : Number(item.stock)}"></label>
+      <label>Posto<input data-field="item-station" data-id="${id}" value="${esc(item.station_name)}" list="station-options"></label>
+      <label>Categoria<select data-field="item-category" data-id="${id}">${categories.map((category) =>
+        `<option value="${esc(category.id)}" ${String(category.id) === String(categoryId) ? "selected" : ""}>${esc(category.name)}</option>`).join("")}</select></label>
+      <div class="menu-editor-actions">
+        <button class="button button--primary" data-action="save-item" data-id="${id}">Guardar artigo</button>
+        ${menuOrderButtons("item", id, index, items.length, categoryId)}
+        <button class="button button--danger" data-action="delete-item" data-id="${id}">Apagar artigo</button>
+      </div>
+    </div>
+  </details>`;
+}
+
 function renderMenu() {
-  const categories = menuData.categories.filter((c) => c.active);
-  let html = '<div class="admin-toolbar"><p class="muted">Edite os dados e guarde cada categoria ou artigo. Stock vazio significa ilimitado.</p><button class="button button--primary" data-action="add-category">+ Categoria</button></div>';
-  for (const category of categories) {
-    const items = menuData.items.filter((item) => item.category_id === category.id && item.active);
-    html += `<article class="admin-card">
-      <div class="admin-category-head">
-        <label>Categoria<input data-field="category-name" data-id="${category.id}" value="${esc(category.name)}"></label>
-        <label>Cor<select data-field="category-colour" data-id="${category.id}">
-          <option value="food" ${category.colour_class === "food" ? "selected" : ""}>Amarelo</option>
-          <option value="hot" ${category.colour_class === "hot" ? "selected" : ""}>Vermelho</option>
-          <option value="cold" ${category.colour_class === "cold" ? "selected" : ""}>Azul</option>
-        </select></label>
-        <div class="admin-actions">
-          <button class="button button--primary" data-action="save-category" data-id="${category.id}">Guardar</button>
-          <button class="button" data-action="move-category" data-id="${category.id}" data-direction="-1" aria-label="Mover para cima">↑</button>
-          <button class="button" data-action="move-category" data-id="${category.id}" data-direction="1" aria-label="Mover para baixo">↓</button>
-          <button class="button button--danger" data-action="delete-category" data-id="${category.id}">Apagar</button>
+  const categories = menuData.categories.filter((category) => category.active);
+  const groups = categories.map((category, index) => {
+    const id = esc(category.id);
+    const name = esc(category.name);
+    const items = menuData.items.filter((item) => item.active && String(item.category_id) === String(category.id));
+    return `<section class="menu-category" aria-labelledby="menu-category-title-${id}">
+      <header class="menu-category-header">
+        <div>
+          <h2 id="menu-category-title-${id}">${name}</h2>
+          <p>${items.length} ${items.length === 1 ? "artigo" : "artigos"}</p>
         </div>
-      </div>
-      <div class="admin-items">
-      ${items.map((item) => `<div class="admin-item" data-item-row="${item.id}">
-        <label>Nome<input data-field="item-name" data-id="${item.id}" value="${esc(item.name)}"></label>
-        <label>Preço (€)<input type="number" min="0" step="0.05" data-field="item-price" data-id="${item.id}" value="${Number(item.price).toFixed(2)}"></label>
-        <label>Stock<input type="number" min="0" step="1" placeholder="∞" data-field="item-stock" data-id="${item.id}" value="${item.stock === null ? "" : item.stock}"></label>
-        <label>Posto<input data-field="item-station" data-id="${item.id}" value="${esc(item.station_name)}" list="station-options"></label>
-        <label>Categoria<select data-field="item-category" data-id="${item.id}">${categories.map((c) => `<option value="${c.id}" ${c.id === item.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-        <div class="admin-actions">
-          <button class="button button--primary" data-action="save-item" data-id="${item.id}">Guardar</button>
-          <button class="button" data-action="move-item" data-id="${item.id}" data-category-id="${category.id}" data-direction="-1" aria-label="Mover para cima">↑</button>
-          <button class="button" data-action="move-item" data-id="${item.id}" data-category-id="${category.id}" data-direction="1" aria-label="Mover para baixo">↓</button>
-          <button class="button button--danger" data-action="delete-item" data-id="${item.id}">Apagar</button>
+        <button class="button" data-action="add-item" data-category-id="${id}">Adicionar artigo</button>
+      </header>
+      <details class="menu-category-edit" id="menu-category-${id}">
+        <summary>Editar categoria<span class="login-sr-only"> ${name}</span></summary>
+        <div class="menu-editor">
+          <label>Nome da categoria<input data-field="category-name" data-id="${id}" value="${name}"></label>
+          <label>Cor na caixa<select data-field="category-colour" data-id="${id}">
+            <option value="food" ${category.colour_class === "food" ? "selected" : ""}>Amarelo</option>
+            <option value="hot" ${category.colour_class === "hot" ? "selected" : ""}>Vermelho</option>
+            <option value="cold" ${category.colour_class === "cold" ? "selected" : ""}>Verde-petróleo</option>
+          </select></label>
+          <div class="menu-editor-actions">
+            <button class="button button--primary" data-action="save-category" data-id="${id}">Guardar categoria</button>
+            ${menuOrderButtons("category", id, index, categories.length)}
+            <button class="button button--danger" data-action="delete-category" data-id="${id}">Apagar categoria</button>
+          </div>
         </div>
-      </div>`).join("")}
-      </div>
-      <button class="button" data-action="add-item" data-category-id="${category.id}">+ Artigo</button>
-    </article>`;
-  }
-  html += `<datalist id="station-options">${menuData.stations.filter((s) => s.active).map((s) => `<option value="${esc(s.name)}">`).join("")}</datalist>`;
-  contentEl.innerHTML = html;
+      </details>
+      ${items.length ? `
+        <div class="menu-item-row menu-column-headings" aria-hidden="true">
+          <span>Artigo</span><span>Preço</span><span>Stock</span><span>Posto</span><span></span>
+        </div>
+        ${items.map((item, itemIndex) => renderMenuItem(item, itemIndex, items, categories, category.id)).join("")}
+      ` : '<p class="menu-empty">Esta categoria ainda não tem artigos.</p>'}
+    </section>`;
+  });
+  contentEl.innerHTML = `
+    <div class="admin-toolbar menu-toolbar">
+      <h2>Menu</h2>
+      <button class="button button--primary" data-action="add-category">Adicionar categoria</button>
+    </div>
+    ${groups.join("") || '<p class="menu-empty">Ainda não há categorias.</p>'}
+    <datalist id="station-options">${menuData.stations.filter((station) => station.active).map((station) =>
+      `<option value="${esc(station.name)}"></option>`).join("")}</datalist>`;
 }
 function renderEvents() {
   const active = eventsData.events.find((event) => event.status === "active");
@@ -268,8 +313,8 @@ async function saveCategory(id) {
   const name = document.querySelector(`[data-field="category-name"][data-id="${id}"]`).value;
   const colourClass = document.querySelector(`[data-field="category-colour"][data-id="${id}"]`).value;
   await mutate("/api/admin/categories/" + id, "PUT", { name, colourClass });
-  message("Categoria guardada.");
   await loadTab("menu");
+  if (activeTab === "menu") message("Categoria guardada.");
 }
 async function saveItem(id) {
   const get = (field) => document.querySelector(`[data-field="${field}"][data-id="${id}"]`).value;
@@ -279,8 +324,8 @@ async function saveItem(id) {
     stock: get("item-stock").trim() === "" ? null : Number(get("item-stock")),
     stationName: get("item-station"), sortOrder: old.sort_order, active: true
   });
-  message("Artigo guardado.");
   await loadTab("menu");
+  if (activeTab === "menu") message("Artigo guardado.");
 }
 async function handleAction(button) {
   const action = button.dataset.action;
@@ -422,10 +467,23 @@ contentEl.addEventListener("submit", (event) => {
 contentEl.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
+  const menuDetails = button.closest("details[id^='menu-']");
+  const menuCategory = button.closest(".menu-category");
+  const categoryTitle = menuCategory?.getAttribute("aria-labelledby");
   button.disabled = true;
   try { await handleAction(button); }
   catch (error) { message(error.message, true); }
-  finally { button.disabled = false; }
+  finally {
+    button.disabled = false;
+    if (activeTab === "menu" && !button.isConnected && (menuDetails || menuCategory)) {
+      const row = menuDetails && document.getElementById(menuDetails.id);
+      if (row && button.dataset.action.startsWith("move-")) row.open = true;
+      const addItem = categoryTitle && document.getElementById(categoryTitle)
+        ?.closest(".menu-category")?.querySelector('[data-action="add-item"]');
+      (row?.querySelector("summary") || addItem ||
+        contentEl.querySelector('[data-action="add-category"]'))?.focus({ preventScroll: true });
+    }
+  }
 });
 contentEl.addEventListener("change", async (event) => {
   if (event.target.id !== "backup-file" || !event.target.files.length) return;
