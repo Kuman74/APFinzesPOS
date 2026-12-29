@@ -129,12 +129,45 @@ function renderMenuItem(item, index, items, categories, categoryId) {
   </details>`;
 }
 
+function activeMenuItems(categoryId) {
+  return menuData.items.filter((item) => item.active && String(item.category_id) === String(categoryId));
+}
+
+function printMenu() {
+  const groups = menuData.categories.filter((category) => category.active).map((category) => {
+    const items = activeMenuItems(category.id);
+    if (!items.length) return "";
+    return `<section class="menu-print-category">
+      <h2>${esc(category.name)}</h2>
+      <ul>${items.map((item) => `<li>
+        <span>${esc(item.name)}</span><strong>${money(item.price)}</strong>
+      </li>`).join("")}</ul>
+    </section>`;
+  }).join("");
+  if (!groups) return message("Ainda não há artigos para imprimir.", true);
+
+  const sheet = document.getElementById("menu-print-sheet");
+  const appName = document.querySelector(".brand__name").textContent;
+  sheet.innerHTML = `<h1>Menu</h1><p>${esc(appName)}</p>${groups}`;
+  document.body.classList.add("menu-printing");
+  try {
+    window.print();
+  } catch (error) {
+    document.body.classList.remove("menu-printing");
+    throw error;
+  }
+}
+
+window.addEventListener("afterprint", () => {
+  document.body.classList.remove("menu-printing");
+});
+
 function renderMenu() {
   const categories = menuData.categories.filter((category) => category.active);
   const groups = categories.map((category, index) => {
     const id = esc(category.id);
     const name = esc(category.name);
-    const items = menuData.items.filter((item) => item.active && String(item.category_id) === String(category.id));
+    const items = activeMenuItems(category.id);
     return `<section class="menu-category" aria-labelledby="menu-category-title-${id}">
       <header class="menu-category-header">
         <div>
@@ -170,7 +203,10 @@ function renderMenu() {
   contentEl.innerHTML = `
     <div class="admin-toolbar menu-toolbar">
       <h2>Menu</h2>
-      <button class="button button--primary" data-action="add-category">Adicionar categoria</button>
+      <div class="admin-actions">
+        <button class="button" data-action="print-menu">Imprimir menu</button>
+        <button class="button button--primary" data-action="add-category">Adicionar categoria</button>
+      </div>
     </div>
     ${groups.join("") || '<p class="menu-empty">Ainda não há categorias.</p>'}
     <datalist id="station-options">${menuData.stations.filter((station) => station.active).map((station) =>
@@ -373,6 +409,7 @@ async function handleAction(button) {
     message("Palavra-passe alterada. As sessões anteriores foram terminadas.");
     return loadTab("users");
   }
+  if (action === "print-menu") return printMenu();
   if (action === "save-category") return saveCategory(id);
   if (action === "save-item") return saveItem(id);
   if (action === "add-category") {

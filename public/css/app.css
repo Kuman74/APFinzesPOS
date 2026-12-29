@@ -930,3 +930,57 @@ dialog .admin-actions {
     font-weight: 600;
   }
 }
+
+.menu-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page menu-sheet {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+  body.menu-printing {
+    color-scheme: light;
+    color: #000;
+    background: #fff;
+  }
+  .menu-printing > :not(.menu-print-sheet) {
+    display: none;
+  }
+  .menu-printing > .menu-print-sheet {
+    display: block;
+    page: menu-sheet;
+    font: 11pt/1.35 system-ui, sans-serif;
+  }
+  .menu-print-sheet h1 {
+    font-size: 24pt;
+  }
+  .menu-print-category {
+    margin-top: 6mm;
+  }
+  .menu-print-category h2 {
+    border-bottom: 1pt solid #000;
+    font-size: 14pt;
+    break-after: avoid;
+  }
+  .menu-print-category ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .menu-print-category li {
+    display: flex;
+    justify-content: space-between;
+    gap: 5mm;
+    padding: 1.5mm 0;
+    break-inside: avoid;
+  }
+  .menu-print-category li span {
+    overflow-wrap: anywhere;
+  }
+  .menu-print-category li strong {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+}
