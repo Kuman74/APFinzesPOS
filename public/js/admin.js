@@ -147,8 +147,8 @@ function printMenu() {
   if (!groups) return message("Ainda não há artigos para imprimir.", true);
 
   const sheet = document.getElementById("menu-print-sheet");
-  const appName = document.querySelector(".brand__name").textContent;
-  sheet.innerHTML = `<h1>Menu</h1><p>${esc(appName)}</p>${groups}`;
+  sheet.querySelector("h1").textContent = menuData.activeEvent?.name?.trim() || "Menu";
+  sheet.querySelector(".menu-print-groups").innerHTML = groups;
   document.body.classList.add("menu-printing");
   try {
     window.print();

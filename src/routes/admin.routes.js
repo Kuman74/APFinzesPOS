@@ -32,12 +32,18 @@ async function resolveStation(client, name) {
 // Menu and preparation stations
 router.get("/menu", ...admin, async (_req, res, next) => {
   try {
-    const [categories, items, stations] = await Promise.all([
+    const [categories, items, stations, activeEvent] = await Promise.all([
       pool.query("SELECT id, name, colour_class, sort_order, active FROM categories ORDER BY sort_order, id"),
       pool.query("SELECT i.id, i.category_id, i.station_id, i.name, i.price, i.stock, i.sort_order, i.active, s.name AS station_name FROM items i JOIN stations s ON s.id=i.station_id ORDER BY i.category_id, i.sort_order, i.id"),
-      pool.query("SELECT id, name, sort_order, active FROM stations ORDER BY sort_order, name")
+      pool.query("SELECT id, name, sort_order, active FROM stations ORDER BY sort_order, name"),
+      pool.query("SELECT name FROM events WHERE status='active' LIMIT 1")
     ]);
-    res.json({ categories: categories.rows, items: items.rows, stations: stations.rows });
+    res.json({
+      categories: categories.rows,
+      items: items.rows,
+      stations: stations.rows,
+      activeEvent: activeEvent.rows[0] || null
+    });
   } catch (error) { next(error); }
 });
 

@@ -953,8 +953,15 @@ dialog .admin-actions {
     page: menu-sheet;
     font: 11pt/1.35 system-ui, sans-serif;
   }
+  .menu-print-sheet > header {
+    text-align: center;
+  }
   .menu-print-sheet h1 {
     font-size: 24pt;
+    font-weight: 700;
+  }
+  .menu-print-sheet > header p:empty {
+    display: none;
   }
   .menu-print-category {
     margin-top: 6mm;

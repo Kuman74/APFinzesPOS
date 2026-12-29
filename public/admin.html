@@ -7,9 +7,9 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24211c">
   <script src="/js/theme.js"></script>
   <title>{{APP_NAME}} | Gestão</title>
-  <link rel="stylesheet" href="/css/app.css?v=menu-print">
+  <link rel="stylesheet" href="/css/app.css?v=menu-print-title">
   <script src="/js/action-dialog.js" defer></script>
-  <script src="/js/admin.js?v=menu-print" defer></script>
+  <script src="/js/admin.js?v=menu-print-title" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -45,6 +45,12 @@
     <p class="feedback" id="admin-feedback" role="status"></p>
     <section id="admin-content" aria-live="polite"><p class="loading">A carregar…</p></section>
   </main>
-  <article id="menu-print-sheet" class="menu-print-sheet"></article>
+  <article id="menu-print-sheet" class="menu-print-sheet">
+    <header>
+      <h1>Menu</h1>
+      <p>{{CONFIGURED_APP_NAME}}</p>
+    </header>
+    <div class="menu-print-groups"></div>
+  </article>
 </body>
 </html>
