@@ -17,6 +17,22 @@ A private, demonstration-only point-of-sale application for a Portuguese school 
 2. Run npm install.
 3. Run npm run db:migrate.
 
+## Reset application data or load the default menu
+
+Both commands use the configured `DATABASE_URL`. Back up any data you want to keep and stop the app before a full reset.
+
+```sh
+npm run db:reset -- --confirm
+```
+
+This clears users, login sessions, orders, order lines, events, categories, stations, items and custom settings. It restores the default currency and ticket header, and the next order number returns to 1. The schema, migration history and internal ID sequences are preserved. Run `npm run admin:create` to regain admin access.
+
+```sh
+npm run db:seed-menu
+```
+
+This loads the default products, prices, categories and stations from the existing seed migration. It requires an empty catalogue and leaves users, sales, events and settings alone. For an existing catalogue, use **Gestão → Definições → Repor menu original** to replace the active menu while keeping sales history.
+
 ## POS and sales
 
 - The authenticated POS page is available at /.
