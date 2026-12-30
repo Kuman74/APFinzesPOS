@@ -11,7 +11,8 @@ const state = {
   cancelling: false,
   operatorId: null,
   currencySymbol: "€",
-  ticketHeader: ""
+  ticketHeader: "",
+  ticketLayout: TicketLayout.defaults
 };
 
 const elements = {
@@ -98,7 +99,7 @@ async function fetchJson(url, options = {}) {
 
   if (response.status === 401) {
     window.location.assign("/login?expired=1");
-    throw new Error("Sessão expirada.");
+    throw Object.assign(new Error("Sessão expirada."), { status: 401 });
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
@@ -120,6 +121,7 @@ async function loadPage() {
     state.items = catalogue.items;
     state.currencySymbol = catalogue.settings.currency || "€";
     state.ticketHeader = catalogue.settings.ticket_header || "";
+    state.ticketLayout = TicketLayout.normalizeLayout(catalogue.settings.ticket_layout);
     const eventBanner = document.getElementById("active-event-banner");
     if (eventBanner && catalogue.activeEvent) {
       eventBanner.textContent = "Evento ativo: " + catalogue.activeEvent.name;
@@ -429,12 +431,6 @@ elements.logout.addEventListener("click", async () => {
 });
 
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[character]);
-}
-
 const recentTicketLimit = 5;
 const temporaryTickets = new Map();
 const reprintDateFormat = new Intl.DateTimeFormat("pt-PT", {
@@ -609,58 +605,15 @@ async function printTicket(ticket) {
 }
 
 async function printStationTickets(order) {
-  const groups = new Map();
-  for (const line of order.items) {
-    if (!groups.has(line.station_name)) groups.set(line.station_name, []);
-    groups.get(line.station_name).push(line);
+  // Checkout reloads the catalog, and reprints also obtain the latest layout.
+  // A transient network failure should not prevent printing a locally saved sale.
+  try {
+    const result = await fetchJson("/api/catalog/ticket-layout", { signal: AbortSignal.timeout(2500) });
+    state.ticketLayout = TicketLayout.normalizeLayout(result.ticketLayout);
+  } catch (error) {
+    if (error.status === 401) throw error;
   }
-
-  const createdAt = new Date(order.created_at);
-  const dateText = new Intl.DateTimeFormat("pt-PT", {
-    hour: "2-digit", minute: "2-digit",
-    hour12: false, timeZone: "Europe/Lisbon"
-  }).format(createdAt);
-
-  const pages = [...groups.entries()].map(([station, lines], index, all) => {
-    const rows = lines.map((line) => `
-      <div class="item">
-        <span class="quantity">${Number(line.quantity)} ×</span>
-        <span class="item-name">${escapeHtml(line.item_name)}</span>
-      </div>`).join("");
-
-    return `
-      <section class="ticket${index === all.length - 1 ? " ticket--last" : ""}">
-        ${order.ticketHeader ? `<div class="ticket-header">${escapeHtml(order.ticketHeader)}</div>` : ""}
-        <h1>${escapeHtml(station)}</h1>
-        <div class="details">
-          <strong>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</strong>
-          <time>${escapeHtml(dateText)}</time>
-        </div>
-        <div class="separator"></div>
-        <main>${rows}</main>
-      </section>`;
-  }).join("");
-
-  const frame = document.createElement("iframe");
-  frame.setAttribute("aria-hidden", "true");
-  frame.tabIndex = -1;
-  const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
-  frame.srcdoc = `<!doctype html>
-<html lang="pt-PT">
-<head><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css?v=price-board-theme"><title>Pedido #${escapeHtml(String(order.order_number).padStart(3, "0"))}</title></head>
-<body class="ticket-page">${pages}</body>
-</html>`;
-
-  document.getElementById("ticket-print-frame")?.remove();
-  frame.id = "ticket-print-frame";
-  document.body.append(frame);
-  await loaded;
-
-  const printWindow = frame.contentWindow;
-  if (!printWindow || typeof printWindow.print !== "function") throw new Error("Impressão indisponível.");
-  if (frame.contentDocument.fonts) await frame.contentDocument.fonts.ready;
-  printWindow.focus();
-  printWindow.print();
+  await TicketLayout.printTicketDocument(TicketLayout.renderTicketDocument(order, state.ticketLayout));
 }
 
 async function checkout() {

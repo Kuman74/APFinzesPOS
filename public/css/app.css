@@ -639,70 +639,6 @@ dialog .admin-actions {
   border: 0;
   pointer-events: none;
 }
-.ticket-page {
-  color-scheme: light;
-  background: white;
-  color: black;
-  font-family: var(--mono);
-}
-.ticket {
-  width: 72mm;
-  margin: auto;
-  padding: 2mm 0;
-  break-after: page;
-  page-break-after: always;
-}
-.ticket--last {
-  break-after: auto;
-  page-break-after: auto;
-}
-.ticket h1 {
-  font: 600 44px/0.95 var(--face);
-  overflow-wrap: anywhere;
-  text-transform: uppercase;
-  margin-bottom: 4mm;
-}
-.ticket-header {
-  font-size: 14px;
-  margin-bottom: 2mm;
-}
-.ticket .details {
-  display: flex;
-  justify-content: space-between;
-  gap: 2mm;
-  font-size: 14px;
-  padding: 2mm 0;
-  border-block: 1px dashed black;
-}
-.ticket .item {
-  display: flex;
-  gap: 2mm;
-  align-items: baseline;
-  font-size: 18px;
-  padding: 2mm 0;
-  border-bottom: 1px solid black;
-  break-inside: avoid;
-}
-.ticket .quantity {
-  white-space: nowrap;
-}
-.ticket .item-name {
-  overflow-wrap: anywhere;
-}
-@media print {
-  @page {
-    size: auto;
-    margin: 4mm;
-  }
-  .ticket-page {
-    margin: 0;
-  }
-  .ticket {
-    width: 72mm;
-    max-width: 100%;
-  }
-}
-
 @media (max-width: 850px) and (orientation: portrait) {
   .topbar {
     padding: 0 12px;
@@ -991,3 +927,14 @@ dialog .admin-actions {
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Ticket appearance settings: a real, independent print document in preview. */
+.ticket-settings__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); gap: 20px; margin-top: 12px; }
+.ticket-settings__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; align-items: end; }
+.ticket-settings__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ticket-settings__check { display: flex !important; align-items: center; gap: 10px; min-height: 48px; }
+.ticket-settings__check input { margin: 0 !important; width: 20px; height: 20px; }
+.ticket-preview { min-width: 0; border: var(--rule); padding: 8px; background: #e6e3df; color: #221d18; }
+.ticket-preview h3 { margin-bottom: 8px; }
+.ticket-preview iframe { display: block; width: 100%; height: 480px; border: 0; background: white; }
+@media (max-width: 700px) { .ticket-settings__layout { grid-template-columns: minmax(0, 1fr); } }

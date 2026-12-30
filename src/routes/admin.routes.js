@@ -1,6 +1,7 @@
 const express = require("express");
 const { pool } = require("../config/database");
 const { cancelSale } = require("../services/cancel-sale");
+const { isValidLayout, normalizeLayout } = require("../../public/js/ticket-layout");
 const { requireAuth, requireRole, requireCsrf } = require("../middleware/session");
 
 const router = express.Router();
@@ -466,7 +467,23 @@ router.get("/settings", ...admin, async (_req, res, next) => {
   try {
     const result = await pool.query("SELECT key,value FROM settings");
     const settings = Object.fromEntries(result.rows.map((row) => [row.key,row.value]));
+    settings.ticket_layout = normalizeLayout(settings.ticket_layout);
     res.json({ settings });
+  } catch (error) { next(error); }
+});
+
+router.put("/ticket-layout", ...write, async (req, res, next) => {
+  const layout = req.body?.ticketLayout;
+  if (!isValidLayout(layout)) {
+    return res.status(400).json({ error: "Configuração de impressão inválida." });
+  }
+  try {
+    await pool.query(
+      "INSERT INTO settings(key,value) VALUES ('ticket_layout',$1::jsonb) " +
+      "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",
+      [JSON.stringify(layout)]
+    );
+    res.json({ ticketLayout: layout });
   } catch (error) { next(error); }
 });
 

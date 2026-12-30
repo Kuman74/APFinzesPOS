@@ -39,7 +39,7 @@ This loads the default products, prices, categories and stations from the existi
 - The catalogue is read from PostgreSQL through GET /api/catalog.
 - POST /api/orders records an order transactionally, snapshots item details, deducts finite stock and advances the next order number.
 - Order requests require a CSRF token and a UUID idempotency key.
-- Successful checkout prepares one 80 mm print ticket per preparation station.
+- Successful checkout prepares one print ticket per preparation station (80 mm by default).
 - The basket is held in the browser until checkout succeeds; it is not a persistent draft.
 
 The order API and browser printing are implemented, but must be verified on the Alwaysdata deployment before operational use.
@@ -85,3 +85,14 @@ After deployment, run npm run admin:create over SSH, then open /login. Do not ex
 Set `POS_APP_NAME` and `POS_APP_BADGE` in the website environment on Alwaysdata, or in your local `.env`, then restart the Node.js app. The name appears in the login, checkout and admin page titles and branding. The badge appears beside the name in checkout and admin. Use short initials for the badge.
 
 The defaults are `POS` and `PV`. For the original installation, set `POS_APP_NAME=APFinzesPOS` and `POS_APP_BADGE=AP`. The ticket header is configured separately under Gestão → Definições. Existing backup files keep their format identifier for restore compatibility.
+
+
+## Ticket appearance
+
+In **Gestão → Definições → Aspeto das senhas**, administrators can configure the paper width (58 or 80 mm), font, station-title size, item size, detail/header size, spacing, item boldness, and whether to show the time. The preview updates as controls change. **Guardar aspeto** saves the layout for all operators; **Repor predefinições** restores the original styling in the preview (save to apply it). **Imprimir teste** prints a clearly marked example for two stations without creating an order or reducing stock.
+
+The print dialog/printer driver must be configured for the corresponding roll width. The application preserves a 4 mm print margin and a page break between preparation stations; the selected width controls the printable content, not the physical printer's paper selection. Reprints use the current saved appearance; old orders retain their item data and original ticket header.
+
+No migration is required: the layout is stored in the existing settings table, included in backups and automatically defaults for older installations, older backups and full resets. The default matches the original 80 mm ticket. General settings and ticket appearance are saved separately so appearance changes cannot overwrite the next order number.
+
+Run `npm run check` and `npm test` before deployment. Verify both roll widths with the actual printer.

@@ -1,0 +1,95 @@
+@font-face {
+  font-family: Barlow Condensed;
+  src: url(../fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Barlow Condensed;
+  src: url(../fonts/barlow-condensed-latin-400-normal.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: IBM Plex Mono;
+  src: url(../fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: IBM Plex Mono;
+  src: url(../fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root { color-scheme: light; }
+*, *::before, *::after { box-sizing: border-box; }
+body.ticket-page {
+  margin: 0; color-scheme: light; color: #000; background: #fff;
+  --body-font: "IBM Plex Mono", monospace;
+  --title-font: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --ticket-width: 72mm; --title-size: 44px; --item-size: 18px; --details-size: 14px;
+  --row-padding: 2mm; --title-margin: 4mm;
+  font: 400 14px/1.2 var(--body-font);
+}
+.ticket-page.paper-58 { --ticket-width: 50mm; }
+.ticket-page.paper-80 { --ticket-width: 72mm; }
+.ticket-page.font-mono { --title-font: "IBM Plex Mono", monospace; }
+.ticket-page.font-sans { --body-font: Arial, Helvetica, sans-serif; --title-font: Arial, Helvetica, sans-serif; }
+.ticket-page.font-condensed { --body-font: "Barlow Condensed", "Arial Narrow", sans-serif; --title-font: var(--body-font); }
+.ticket-page.title-24 { --title-size: 24px; }
+.ticket-page.title-28 { --title-size: 28px; }
+.ticket-page.title-32 { --title-size: 32px; }
+.ticket-page.title-36 { --title-size: 36px; }
+.ticket-page.title-40 { --title-size: 40px; }
+.ticket-page.title-44 { --title-size: 44px; }
+.ticket-page.item-12 { --item-size: 12px; }
+.ticket-page.item-14 { --item-size: 14px; }
+.ticket-page.item-16 { --item-size: 16px; }
+.ticket-page.item-18 { --item-size: 18px; }
+.ticket-page.item-20 { --item-size: 20px; }
+.ticket-page.item-22 { --item-size: 22px; }
+.ticket-page.item-24 { --item-size: 24px; }
+.ticket-page.details-10 { --details-size: 10px; }
+.ticket-page.details-12 { --details-size: 12px; }
+.ticket-page.details-14 { --details-size: 14px; }
+.ticket-page.details-16 { --details-size: 16px; }
+.ticket-page.details-18 { --details-size: 18px; }
+.ticket-page.details-20 { --details-size: 20px; }
+
+.ticket-page.spacing-compact { --row-padding: 1mm; --title-margin: 2mm; }
+.ticket-page.spacing-relaxed { --row-padding: 3mm; --title-margin: 5mm; }
+.ticket {
+  width: var(--ticket-width); max-width: 100%; margin: auto;
+  padding: 2mm 0; break-after: page; page-break-after: always;
+}
+.ticket--last { break-after: auto; page-break-after: auto; }
+.ticket h1 {
+  font: 600 var(--title-size)/0.95 var(--title-font);
+  overflow-wrap: anywhere; text-transform: uppercase; margin: 0 0 var(--title-margin);
+}
+.ticket-header { font-size: var(--details-size); margin-bottom: 2mm; overflow-wrap: anywhere; }
+.ticket .details {
+  display: flex; justify-content: space-between; gap: 2mm;
+  font-size: var(--details-size); padding: var(--row-padding) 0;
+  border-block: 1px dashed black;
+}
+.ticket .details strong { min-width: 0; overflow-wrap: anywhere; }
+.ticket .details time { white-space: nowrap; }
+.ticket .item {
+  display: flex; gap: 2mm; align-items: baseline; font-size: var(--item-size);
+  padding: var(--row-padding) 0; border-bottom: 1px solid black; break-inside: avoid;
+}
+.ticket .quantity { white-space: nowrap; }
+.ticket .item-name { min-width: 0; overflow-wrap: anywhere; }
+.bold-items .ticket .item { font-weight: 600; }
+.ticket-test { margin: 0 0 2mm; font-size: 10px; font-weight: 600; text-align: center; }
+@media screen {
+  .ticket { border-bottom: 2px dashed #aaa; margin-bottom: 10px; }
+  .ticket--last { border: 0; }
+}
+@media print {
+  @page { size: auto; margin: 4mm; }
+  .ticket-page { margin: 0; }
+}

@@ -330,6 +330,74 @@ function renderUsers() {
     <tbody>${rows || '<tr><td colspan="4">Não existem utilizadores.</td></tr>'}</tbody>
   </table></div><p class="muted">Desativar uma conta termina as sessões existentes. A última conta de administrador ativa não pode ser desativada ou convertida em operador.</p></section>`;
 }
+function layoutOptions(key, value, labels = {}) {
+  return TicketLayout.choices[key].map((choice) =>
+    `<option value="${esc(choice)}" ${choice === value ? "selected" : ""}>${esc(labels[choice] ?? choice)}</option>`).join("");
+}
+
+function renderTicketSettings(layout) {
+  const sizeLabels = (key) => Object.fromEntries(TicketLayout.choices[key].map((size) => [size, size + " px"]));
+  return `<section class="admin-card ticket-settings" aria-labelledby="ticket-settings-title">
+    <h2 id="ticket-settings-title">Aspeto das senhas</h2>
+    <p class="muted">Personalize as senhas dos postos de preparação. A pré-visualização e o teste usam o mesmo formato da caixa.</p>
+    <div class="ticket-settings__layout">
+      <div class="ticket-settings__fields">
+        <label>Largura do papel<select data-ticket-setting="paperWidth">${layoutOptions("paperWidth", layout.paperWidth, { 58: "58 mm", 80: "80 mm" })}</select></label>
+        <label>Tipo de letra<select data-ticket-setting="font">${layoutOptions("font", layout.font, { classic: "Original (Barlow / IBM Plex)", mono: "Monoespaçada (IBM Plex)", sans: "Arial / sem serifa", condensed: "Barlow Condensed" })}</select></label>
+        <label>Tamanho do título<select data-ticket-setting="titleSize">${layoutOptions("titleSize", layout.titleSize, sizeLabels("titleSize"))}</select></label>
+        <label>Tamanho dos artigos<select data-ticket-setting="itemSize">${layoutOptions("itemSize", layout.itemSize, sizeLabels("itemSize"))}</select></label>
+        <label>Tamanho dos detalhes<select data-ticket-setting="detailsSize">${layoutOptions("detailsSize", layout.detailsSize, sizeLabels("detailsSize"))}</select></label>
+        <label>Espaçamento<select data-ticket-setting="spacing">${layoutOptions("spacing", layout.spacing, { compact: "Compacto", normal: "Normal", relaxed: "Amplo" })}</select></label>
+        <label class="ticket-settings__check"><input type="checkbox" data-ticket-setting="boldItems" ${layout.boldItems ? "checked" : ""}>Artigos a negrito</label>
+        <label class="ticket-settings__check"><input type="checkbox" data-ticket-setting="showTime" ${layout.showTime ? "checked" : ""}>Mostrar hora</label>
+        <div class="ticket-settings__actions">
+          <button type="button" class="button button--primary" data-action="save-ticket-layout">Guardar aspeto</button>
+          <button type="button" class="button" data-action="reset-ticket-layout">Repor predefinições</button>
+          <button type="button" class="button" data-action="test-ticket-print">Imprimir teste</button>
+        </div>
+        <p class="muted">Escolha a mesma largura de papel nas preferências da impressora. O teste não regista vendas nem altera o stock.</p>
+      </div>
+      <div class="ticket-preview">
+        <h3>Pré-visualização</h3>
+        <iframe id="ticket-preview-frame" title="Pré-visualização das senhas de teste"></iframe>
+      </div>
+    </div>
+  </section>`;
+}
+
+function readTicketLayout() {
+  const layout = {};
+  for (const control of contentEl.querySelectorAll("[data-ticket-setting]")) {
+    const key = control.dataset.ticketSetting;
+    const initial = TicketLayout.defaults[key];
+    layout[key] = typeof initial === "boolean" ? control.checked :
+      typeof initial === "number" ? Number(control.value) : control.value;
+  }
+  if (!TicketLayout.isValidLayout(layout)) throw new Error("Configuração de impressão inválida.");
+  return layout;
+}
+
+function applyTicketLayout(layout) {
+  for (const control of contentEl.querySelectorAll("[data-ticket-setting]")) {
+    const value = layout[control.dataset.ticketSetting];
+    if (typeof value === "boolean") control.checked = value;
+    else control.value = String(value);
+  }
+  updateTicketPreview();
+}
+
+function ticketTestDocument() {
+  return TicketLayout.renderTicketDocument(
+    TicketLayout.sampleOrder(document.getElementById("setting-header").value),
+    readTicketLayout(), { test: true }
+  );
+}
+
+function updateTicketPreview() {
+  const frame = document.getElementById("ticket-preview-frame");
+  if (frame) frame.srcdoc = ticketTestDocument();
+}
+
 function renderSettings() {
   const s = settingsData.settings;
   contentEl.innerHTML = `<section class="admin-card settings-card">
@@ -339,8 +407,10 @@ function renderSettings() {
     <label>Próximo número de pedido<input id="setting-next" type="number" min="1" step="1" value="${esc(s.next_order_number ?? 1)}"></label>
     <button class="button button--primary" data-action="save-settings">Guardar definições</button>
   </section>
+  ${renderTicketSettings(TicketLayout.normalizeLayout(s.ticket_layout))}
   <section class="admin-card"><h2>Backup</h2><p class="muted">Guardar uma cópia da configuração, menu, stock e histórico de vendas.</p><div class="admin-actions"><button class="button button--primary" data-action="download-backup">Guardar backup</button><button class="button" data-action="choose-backup">Restaurar backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden></div></section>
   <section class="admin-card"><h2>Menu original</h2><p class="muted">Repõe as categorias e artigos iniciais. Mantém o histórico de vendas.</p><button class="button button--danger" data-action="reset-menu">Repor menu original</button></section>`;
+  updateTicketPreview();
 }
 function exportCsv() {
   window.location.assign("/api/admin/sales/export" + salesQuery());
@@ -461,6 +531,22 @@ async function handleAction(button) {
     message("Pedido anulado e stock atualizado.");
     return loadTab("sales");
   }
+  if (action === "save-ticket-layout") {
+    const result = await mutate("/api/admin/ticket-layout", "PUT", { ticketLayout: readTicketLayout() });
+    settingsData.settings.ticket_layout = result.ticketLayout;
+    message("Aspeto das senhas guardado.");
+    return;
+  }
+  if (action === "reset-ticket-layout") {
+    applyTicketLayout(TicketLayout.defaults);
+    message("Predefinições repostas na pré-visualização. Guarde para aplicar.");
+    return;
+  }
+  if (action === "test-ticket-print") {
+    await TicketLayout.printTicketDocument(ticketTestDocument());
+    message("Teste de impressão aberto. Nenhuma venda registada.");
+    return;
+  }
   if (action === "save-settings") {
     await mutate("/api/admin/settings", "PUT", {
       currency: document.getElementById("setting-currency").value,
@@ -520,6 +606,11 @@ contentEl.addEventListener("click", async (event) => {
       (row?.querySelector("summary") || addItem ||
         contentEl.querySelector('[data-action="add-category"]'))?.focus({ preventScroll: true });
     }
+  }
+});
+contentEl.addEventListener("input", (event) => {
+  if (activeTab === "settings" && (event.target.matches("[data-ticket-setting]") || event.target.id === "setting-header")) {
+    updateTicketPreview();
   }
 });
 contentEl.addEventListener("change", async (event) => {

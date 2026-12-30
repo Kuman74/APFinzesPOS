@@ -1,5 +1,6 @@
 const express = require("express");
 const { pool } = require("../config/database");
+const { normalizeLayout } = require("../../public/js/ticket-layout");
 const { requireAuth } = require("../middleware/session");
 
 const router = express.Router();
@@ -22,11 +23,12 @@ router.get("/", requireAuth, async (_req, res, next) => {
         "WHERE i.active = TRUE AND c.active = TRUE AND s.active = TRUE " +
         "ORDER BY c.sort_order, i.sort_order, i.name"
       ),
-      pool.query("SELECT key, value FROM settings WHERE key IN ('currency','ticket_header')"),
+      pool.query("SELECT key, value FROM settings WHERE key IN ('currency','ticket_header','ticket_layout')"),
       pool.query("SELECT id,name,start_date,end_date FROM events WHERE status='active' LIMIT 1")
     ]);
 
     const settings = Object.fromEntries(settingsResult.rows.map((row) => [row.key, row.value]));
+    settings.ticket_layout = normalizeLayout(settings.ticket_layout);
     res.json({
       categories: categoriesResult.rows,
       items: itemsResult.rows,
@@ -36,6 +38,13 @@ router.get("/", requireAuth, async (_req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+router.get("/ticket-layout", requireAuth, async (_req, res, next) => {
+  try {
+    const result = await pool.query("SELECT value FROM settings WHERE key='ticket_layout'");
+    res.json({ ticketLayout: normalizeLayout(result.rows[0]?.value) });
+  } catch (error) { next(error); }
 });
 
 module.exports = router;
