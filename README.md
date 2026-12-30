@@ -96,3 +96,11 @@ The print dialog/printer driver must be configured for the corresponding roll wi
 No migration is required: the layout is stored in the existing settings table, included in backups and automatically defaults for older installations, older backups and full resets. The default matches the original 80 mm ticket. General settings and ticket appearance are saved separately so appearance changes cannot overwrite the next order number.
 
 Run `npm run check` and `npm test` before deployment. Verify both roll widths with the actual printer.
+
+## Customer menu printing
+
+Under **Gestão → Menu → Personalizar impressão**, choose A4 portrait or landscape, one/two/automatic columns (two for 10 or more active items), font, heading colour, and title/category/item-and-price text sizes. The live preview uses the actual active menu, not sample data. The event name remains the centred heading (or “Menu” if no event is active), with the configured application name as an optional subtitle. Prices use EUR and Portuguese formatting; inactive categories and items are excluded.
+
+**Guardar formato** saves the layout for future menu prints. **Repor predefinições** changes the draft until saved; **Imprimir pré-visualização** prints the draft, while the existing **Imprimir menu** button prints the saved layout. The same renderer and CSS serve both actions and the preview. The preview shows the content at A4 scale; confirm page breaks, A4 orientation and scaling in the browser print dialog, especially for long menus. Menu formatting is separate from thermal ticket formatting.
+
+No migration is required. The existing settings table stores `menu_print_layout`; it is included in backups and returns to defaults when missing or following a full reset. Printing does not change order numbers, stock or sales.

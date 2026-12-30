@@ -7,10 +7,12 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24211c">
   <script src="/js/theme.js"></script>
   <title>{{APP_NAME}} | Gestão</title>
-  <link rel="stylesheet" href="/css/app.css?v=ticket-layout-1">
+  <link rel="stylesheet" href="/css/app.css?v=menu-print-1">
   <script src="/js/action-dialog.js" defer></script>
   <script src="/js/ticket-layout.js?v=ticket-layout-1" defer></script>
-  <script src="/js/admin.js?v=ticket-layout-1" defer></script>
+  <meta name="configured-app-name" content="{{CONFIGURED_APP_NAME}}">
+  <script src="/js/menu-print.js?v=1" defer></script>
+  <script src="/js/admin.js?v=menu-print-1" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -46,12 +48,5 @@
     <p class="feedback" id="admin-feedback" role="status"></p>
     <section id="admin-content" aria-live="polite"><p class="loading">A carregar…</p></section>
   </main>
-  <article id="menu-print-sheet" class="menu-print-sheet">
-    <header>
-      <h1>Menu</h1>
-      <p>{{CONFIGURED_APP_NAME}}</p>
-    </header>
-    <div class="menu-print-groups"></div>
-  </article>
 </body>
 </html>

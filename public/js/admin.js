@@ -133,34 +133,71 @@ function activeMenuItems(categoryId) {
   return menuData.items.filter((item) => item.active && String(item.category_id) === String(categoryId));
 }
 
-function printMenu() {
-  const groups = menuData.categories.filter((category) => category.active).map((category) => {
-    const items = activeMenuItems(category.id);
-    if (!items.length) return "";
-    return `<section class="menu-print-category">
-      <h2>${esc(category.name)}</h2>
-      <ul>${items.map((item) => `<li>
-        <span>${esc(item.name)}</span><strong>${money(item.price)}</strong>
-      </li>`).join("")}</ul>
-    </section>`;
-  }).join("");
-  if (!groups) return message("Ainda não há artigos para imprimir.", true);
-
-  const sheet = document.getElementById("menu-print-sheet");
-  sheet.querySelector("h1").textContent = menuData.activeEvent?.name?.trim() || "Menu";
-  sheet.querySelector(".menu-print-groups").innerHTML = groups;
-  document.body.classList.add("menu-printing");
-  try {
-    window.print();
-  } catch (error) {
-    document.body.classList.remove("menu-printing");
-    throw error;
-  }
+function menuPrintOptions(key, value, labels = {}) {
+  return MenuPrint.choices[key].map(choice =>
+    `<option value="${esc(choice)}" ${choice === value ? "selected" : ""}>${esc(labels[choice] ?? choice)}</option>`).join("");
 }
 
-window.addEventListener("afterprint", () => {
-  document.body.classList.remove("menu-printing");
-});
+function renderMenuPrintSettings(layout) {
+  const sizeLabels = (key) => Object.fromEntries(MenuPrint.choices[key].map(size => [size, size + " pt"]));
+  return `<section class="admin-card menu-print-settings" id="menu-print-settings" hidden>
+    <h2>Personalizar menu para clientes</h2>
+    <p class="muted">Formato A4. O menu apresenta o evento ativo (ou “Menu”) e os artigos ativos com os respetivos preços. As senhas da caixa não são afetadas.</p>
+    <div class="menu-print-layout">
+      <div class="ticket-settings__fields">
+        <label>Orientação<select data-menu-print-setting="orientation">${menuPrintOptions("orientation", layout.orientation, { portrait: "Vertical", landscape: "Horizontal" })}</select></label>
+        <label>Colunas<select data-menu-print-setting="columns">${menuPrintOptions("columns", layout.columns, { auto: "Automático", one: "Uma", two: "Duas" })}</select></label>
+        <label>Tipo de letra<select data-menu-print-setting="font">${menuPrintOptions("font", layout.font, { sans: "Arial / sem serifa", serif: "Georgia / com serifa", condensed: "Barlow Condensed" })}</select></label>
+        <label>Cor dos títulos<select data-menu-print-setting="palette">${menuPrintOptions("palette", layout.palette, { black: "Preto", burgundy: "Bordô", forest: "Verde-floresta", navy: "Azul-marinho", terracotta: "Terracota" })}</select></label>
+        <label>Tamanho do título<select data-menu-print-setting="titleSize">${menuPrintOptions("titleSize", layout.titleSize, sizeLabels("titleSize"))}</select></label>
+        <label>Tamanho das categorias<select data-menu-print-setting="categorySize">${menuPrintOptions("categorySize", layout.categorySize, sizeLabels("categorySize"))}</select></label>
+        <label>Tamanho dos artigos e preços<select data-menu-print-setting="itemSize">${menuPrintOptions("itemSize", layout.itemSize, sizeLabels("itemSize"))}</select></label>
+        <div class="ticket-settings__actions">
+          <button type="button" class="button button--primary" data-action="save-menu-print">Guardar formato</button>
+          <button type="button" class="button" data-action="reset-menu-print">Repor predefinições</button>
+          <button type="button" class="button" data-action="print-menu-preview">Imprimir pré-visualização</button>
+        </div>
+      </div>
+      <div class="ticket-preview menu-print-preview">
+        <h3>Pré-visualização</h3>
+        <p>Formato A4 em tamanho real. Desloque para ver o conteúdo; confirme a paginação no diálogo de impressão.</p>
+        <iframe id="menu-preview-frame" title="Pré-visualização do menu para clientes"></iframe>
+      </div>
+    </div>
+  </section>`;
+}
+
+function readMenuPrintLayout() {
+  const layout = {};
+  for (const control of contentEl.querySelectorAll("[data-menu-print-setting]")) {
+    const key = control.dataset.menuPrintSetting;
+    layout[key] = typeof MenuPrint.defaults[key] === "number" ? Number(control.value) : control.value;
+  }
+  if (!MenuPrint.isValidLayout(layout)) throw new Error("Configuração do menu inválida.");
+  return layout;
+}
+
+function applyMenuPrintLayout(layout) {
+  for (const control of contentEl.querySelectorAll("[data-menu-print-setting]")) {
+    control.value = String(layout[control.dataset.menuPrintSetting]);
+  }
+  updateMenuPrintPreview();
+}
+
+function menuPrintDocument(layout) {
+  const appName = document.querySelector('meta[name="configured-app-name"]')?.content || "";
+  return MenuPrint.renderMenuDocument(menuData, layout, appName);
+}
+
+function updateMenuPrintPreview() {
+  const frame = document.getElementById("menu-preview-frame");
+  if (frame) frame.srcdoc = menuPrintDocument(readMenuPrintLayout());
+}
+
+async function printMenu(layout = menuData.printLayout) {
+  if (!MenuPrint.activeGroups(menuData).length) return message("Ainda não há artigos para imprimir.", true);
+  await MenuPrint.printMenuDocument(menuPrintDocument(layout));
+}
 
 function renderMenu() {
   const categories = menuData.categories.filter((category) => category.active);
@@ -205,9 +242,11 @@ function renderMenu() {
       <h2>Menu</h2>
       <div class="admin-actions">
         <button class="button" data-action="print-menu">Imprimir menu</button>
+        <button class="button" data-action="configure-menu-print" aria-expanded="false" aria-controls="menu-print-settings">Personalizar impressão</button>
         <button class="button button--primary" data-action="add-category">Adicionar categoria</button>
       </div>
     </div>
+    ${renderMenuPrintSettings(MenuPrint.normalizeLayout(menuData.printLayout))}
     ${groups.join("") || '<p class="menu-empty">Ainda não há categorias.</p>'}
     <datalist id="station-options">${menuData.stations.filter((station) => station.active).map((station) =>
       `<option value="${esc(station.name)}"></option>`).join("")}</datalist>`;
@@ -480,6 +519,26 @@ async function handleAction(button) {
     return loadTab("users");
   }
   if (action === "print-menu") return printMenu();
+  if (action === "configure-menu-print") {
+    const panel = document.getElementById("menu-print-settings");
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", String(!panel.hidden));
+    if (!panel.hidden) updateMenuPrintPreview();
+    return;
+  }
+  if (action === "save-menu-print") {
+    const currentMenu = menuData;
+    const result = await mutate("/api/admin/menu-print-layout", "PUT", { printLayout: readMenuPrintLayout() });
+    currentMenu.printLayout = result.printLayout;
+    message("Formato de impressão do menu guardado.");
+    return;
+  }
+  if (action === "reset-menu-print") {
+    applyMenuPrintLayout(MenuPrint.defaults);
+    message("Predefinições repostas na pré-visualização. Guarde para aplicar.");
+    return;
+  }
+  if (action === "print-menu-preview") return printMenu(readMenuPrintLayout());
   if (action === "save-category") return saveCategory(id);
   if (action === "save-item") return saveItem(id);
   if (action === "add-category") {
@@ -609,6 +668,7 @@ contentEl.addEventListener("click", async (event) => {
   }
 });
 contentEl.addEventListener("input", (event) => {
+  if (activeTab === "menu" && event.target.matches("[data-menu-print-setting]")) updateMenuPrintPreview();
   if (activeTab === "settings" && (event.target.matches("[data-ticket-setting]") || event.target.id === "setting-header")) {
     updateTicketPreview();
   }

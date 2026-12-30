@@ -6,7 +6,11 @@ This checklist tracks the remaining implementation and verification work. Items 
 
 - [x] **Ticket appearance settings.** Admin controls for 58/80 mm paper, font, title/item/detail sizes, spacing, bold items and time visibility, with a live preview, defaults and a sample print that does not create sales or change stock. Saved in existing settings; local automated tests passed.
 
+- [x] **Customer menu print layout.** A4 portrait/landscape, configurable type, heading colours, text sizes and one/two/automatic columns, with live preview, saved defaults and draft printing. Automated tests passed.
+
 ## Remaining implementation and deployment verification
+
+- [ ] Verify customer menu printing on Alwaysdata and with an A4 printer/PDF: check save/reload, portrait and landscape, long menus, category headings, price alignment, print pagination, optional app subtitle and that thermal tickets are unaffected.
 
 - [ ] Verify ticket appearance on Alwaysdata and the actual thermal printer: save/reload settings, check 58/80 mm output and station page breaks, restore defaults and confirm that test prints leave sales, stock and order numbering unchanged.
 

@@ -2,6 +2,7 @@ const express = require("express");
 const { pool } = require("../config/database");
 const { cancelSale } = require("../services/cancel-sale");
 const { isValidLayout, normalizeLayout } = require("../../public/js/ticket-layout");
+const MenuPrint = require("../../public/js/menu-print");
 const { requireAuth, requireRole, requireCsrf } = require("../middleware/session");
 
 const router = express.Router();
@@ -33,17 +34,19 @@ async function resolveStation(client, name) {
 // Menu and preparation stations
 router.get("/menu", ...admin, async (_req, res, next) => {
   try {
-    const [categories, items, stations, activeEvent] = await Promise.all([
+    const [categories, items, stations, activeEvent, menuPrint] = await Promise.all([
       pool.query("SELECT id, name, colour_class, sort_order, active FROM categories ORDER BY sort_order, id"),
       pool.query("SELECT i.id, i.category_id, i.station_id, i.name, i.price, i.stock, i.sort_order, i.active, s.name AS station_name FROM items i JOIN stations s ON s.id=i.station_id ORDER BY i.category_id, i.sort_order, i.id"),
       pool.query("SELECT id, name, sort_order, active FROM stations ORDER BY sort_order, name"),
-      pool.query("SELECT name FROM events WHERE status='active' LIMIT 1")
+      pool.query("SELECT name FROM events WHERE status='active' LIMIT 1"),
+      pool.query("SELECT value FROM settings WHERE key='menu_print_layout'")
     ]);
     res.json({
       categories: categories.rows,
       items: items.rows,
       stations: stations.rows,
-      activeEvent: activeEvent.rows[0] || null
+      activeEvent: activeEvent.rows[0] || null,
+      printLayout: MenuPrint.normalizeLayout(menuPrint.rows[0]?.value)
     });
   } catch (error) { next(error); }
 });
@@ -468,7 +471,23 @@ router.get("/settings", ...admin, async (_req, res, next) => {
     const result = await pool.query("SELECT key,value FROM settings");
     const settings = Object.fromEntries(result.rows.map((row) => [row.key,row.value]));
     settings.ticket_layout = normalizeLayout(settings.ticket_layout);
+    settings.menu_print_layout = MenuPrint.normalizeLayout(settings.menu_print_layout);
     res.json({ settings });
+  } catch (error) { next(error); }
+});
+
+router.put("/menu-print-layout", ...write, async (req, res, next) => {
+  const layout = req.body?.printLayout;
+  if (!MenuPrint.isValidLayout(layout)) {
+    return res.status(400).json({ error: "Configuração do menu inválida." });
+  }
+  try {
+    await pool.query(
+      "INSERT INTO settings(key,value) VALUES ('menu_print_layout',$1::jsonb) " +
+      "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",
+      [JSON.stringify(layout)]
+    );
+    res.json({ printLayout: layout });
   } catch (error) { next(error); }
 });
 

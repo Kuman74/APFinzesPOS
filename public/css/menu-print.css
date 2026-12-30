@@ -1,0 +1,61 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; background: #e7e5df; }
+body.menu-page {
+  --accent: #191919;
+  --title-size: 36pt;
+  --category-size: 22pt;
+  --item-size: 17pt;
+  margin: 0 auto; padding: 12mm; color: #141414; background: white;
+  font-family: Arial, Helvetica, sans-serif;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.orientation-portrait { width: 210mm; min-height: 297mm; page: customer-portrait; }
+.orientation-landscape { width: 297mm; min-height: 210mm; page: customer-landscape; }
+body.font-serif { font-family: Georgia, "Times New Roman", serif; }
+body.font-condensed { font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 700; }
+body.palette-burgundy { --accent: #792742; }
+body.palette-forest { --accent: #245849; }
+body.palette-navy { --accent: #23466c; }
+body.palette-terracotta { --accent: #803b24; }
+body.title-24 { --title-size: 24pt; }
+body.title-30 { --title-size: 30pt; }
+body.title-36 { --title-size: 36pt; }
+body.title-42 { --title-size: 42pt; }
+body.title-48 { --title-size: 48pt; }
+body.category-14 { --category-size: 14pt; }
+body.category-18 { --category-size: 18pt; }
+body.category-22 { --category-size: 22pt; }
+body.category-26 { --category-size: 26pt; }
+body.item-11 { --item-size: 11pt; }
+body.item-14 { --item-size: 14pt; }
+body.item-17 { --item-size: 17pt; }
+body.item-20 { --item-size: 20pt; }
+body.item-23 { --item-size: 23pt; }
+header { text-align: center; border-bottom: 2pt solid var(--accent); padding-bottom: 5mm; margin-bottom: 6mm; break-inside: avoid; }
+h1 { margin: 0; color: var(--accent); font-size: var(--title-size); font-weight: 700; line-height: 1.05; overflow-wrap: anywhere; }
+header p { font-size: 13pt; margin: 2mm 0 0; overflow-wrap: anywhere; }
+.menu-groups { column-gap: 10mm; column-fill: balance; }
+.columns-two .menu-groups { column-count: 2; column-rule: 1pt solid #d5d5d5; }
+.menu-category { margin: 0 0 6mm; }
+.menu-category--short { break-inside: avoid; }
+h2 { color: var(--accent); border-bottom: 1pt solid var(--accent); padding-bottom: 1.5mm; margin: 0 0 2mm;
+  font-size: var(--category-size); line-height: 1.12; overflow-wrap: anywhere; break-after: avoid; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm;
+  font-size: var(--item-size); line-height: 1.2; margin: 0; padding: 1.6mm 0;
+  border-bottom: .5pt dotted #c7c7c7; break-inside: avoid; }
+.item-name { min-width: 0; overflow-wrap: anywhere; }
+.item-price { flex-shrink: 0; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.menu-empty { text-align: center; font-size: 14pt; }
+@page customer-portrait { size: A4 portrait; margin: 12mm; }
+@page customer-landscape { size: A4 landscape; margin: 12mm; }
+@media print {
+  html { background: white; }
+  body.menu-page { width: auto; min-height: 0; padding: 0; margin: 0; }
+}
