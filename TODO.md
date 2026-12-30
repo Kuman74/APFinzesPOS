@@ -2,7 +2,13 @@
 
 This checklist tracks the remaining implementation and verification work. Items marked as deferred are intentionally scheduled for the final project pass.
 
+## Recently implemented
+
+- [x] **Ticket appearance settings.** Admin controls for 58/80 mm paper, font, title/item/detail sizes, spacing, bold items and time visibility, with a live preview, defaults and a sample print that does not create sales or change stock. Saved in existing settings; local automated tests passed.
+
 ## Remaining implementation and deployment verification
+
+- [ ] Verify ticket appearance on Alwaysdata and the actual thermal printer: save/reload settings, check 58/80 mm output and station page breaks, restore defaults and confirm that test prints leave sales, stock and order numbering unchanged.
 
 - [ ] Verify event lifecycle on Alwaysdata: create one-day and multi-day events, activate/close events, ensure only one event can be active, and confirm sales are assigned to the correct event.
 - [ ] Verify event metrics: completed revenue, order count, item quantities, cancelled orders excluded, and sales without an active event.
@@ -22,7 +28,7 @@ This checklist tracks the remaining implementation and verification work. Items 
 ### First release — payments and event rehearsal
 
 - [ ] **Payment tracking and shift close.** Record Numerário, MB WAY or Multibanco when confirming a sale. At shift handover, show totals by payment method and compare expected cash with counted cash. Keep payment processing with the existing payment setup.
-- [ ] **Test ticket.** Add a Caixa action that prints a clearly marked sample ticket through the existing print flow without recording a sale or changing stock.
+- [ ] **Test ticket.** The admin sample print is implemented in Gestão → Definições. Add a Caixa shortcut through the existing print flow without recording a sale or changing stock.
 - [ ] **Event rehearsal.** Use the actual tablet and Zebra printer to take and record payments, cancel a sale, reprint a ticket and close the shift. Record where volunteers get stuck.
 
 ### Subsequent releases — checkout and menu operations
